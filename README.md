@@ -8,6 +8,26 @@ Work so far: training on an A100 80 GB (Colab), then serving tests on a Lambda *
 
 **Docs:** [architecture](docs/architecture.md) (Rust gateway, tokenization, engine, prompt layout) · [test formats](docs/test_formats.md) (A20, B20, B1 prompt structure and results)
 
+## Headline: single-question search router on 1 H100
+
+**2,000 requests/s at p50 60 ms, p95 81–86 ms, 0 errors** (two runs). One question per request: route a grocery search query to fast, RAG or agentic search.
+
+| Load (req/s) | p50 | p95 | p99 |
+|---|---|---|---|
+| 200 | 25 ms | 31 ms | 34 ms |
+| 1,000 | 36 ms | 45 ms | 57 ms |
+| **2,000** | **60 ms** | **81–86 ms** | 92–100 ms |
+| 2,500 | 88 ms | 123–134 ms (two runs) | 146–164 ms |
+| ~2,800–2,950 | capacity: beyond this the queue grows without bound | | |
+
+What this includes and assumes:
+- **Full path:** Rust gateway → vLLM → calibrated answer, measured from each request's scheduled send time with open-loop Poisson arrivals. The load generator ran on the same machine; network time between your services and the GPU box comes on top.
+- **Queries:** grocery search terms averaging ~3 tokens (80% short terms, 10% long-tail questions, 10% agentic requests). The options menu and question are cached, so ~10 tokens are computed per request.
+- **Speed only:** the plain prompt format; the current adapter was trained on the chat template, so answers aren't valid until it's retrained on this format. Retraining doesn't change the prompt shape, so speed is unaffected.
+- **Settings:** 1 vLLM engine, merged LoRA in FP8, prefix caching, CUDA graphs and steps up to 8,192 tokens, `ulimit -n 65536` on the gateway.
+- **Planning:** about 2,000 req/s per H100 for p95 ≤ 100 ms; for lower p50, run 1,000–1,500 req/s per GPU and add GPUs. About $0.68 per million decisions at $4.89/hr, at 2,000 req/s.
+- Prompt layout: [docs/test_formats.md](docs/test_formats.md#b1-1-question-per-request-the-search-intent-router). Raw output: `h100_serving/results/plain_results.txt` (rows `B1` and `B1-ulimit`).
+
 ## Contents
 
 | Path | What it is |
