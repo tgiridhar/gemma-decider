@@ -25,7 +25,7 @@ Query: taco shells                                                         ┐  
 Answer: (                                                                  ┘  ~10 tokens
 ```
 
-The answer is the model's probability for the next token being `A`, `B` or `C`. When the wording is *sent with every request* instead, the `Q: …` line moves below the padding and is computed each time, about 14 more tokens per question.
+vLLM runs each prompt with `max_tokens=1` and returns the logprobs of the 26 letter tokens. The gateway keeps the question's options (`A` to `C` here), divides by the temperature fitted for that type of question (1.13 for choice, 1.17 for yes/no, 1.14 for scores) and applies softmax. When the wording is *sent with every request* instead, the `Q: …` line moves below the padding and is computed each time, about 14 more tokens per question.
 
 On one H100:
 
@@ -42,56 +42,53 @@ The first three rows use a plain prompt format that the current adapter was not 
 
 ## Why it is fast
 
-Once the engine was configured properly, the GPU was the bottleneck, and throughput tracked one number: how many new tokens the GPU computes per customer request. That number fell from about 740 to about 205 for a 20-question request, and to about 10 for the one-question router. Everything below either shrinks it or stops the engine from wasting GPU time around it.
+After change 3, the GPU is the bottleneck under load. Throughput then depends on one number: the new tokens that the GPU computes per request. Changes 1 and 2 decrease this number, from ~740 to ~205 for a 20-question request and to ~10 for the router. Changes 3 and 4 make each token faster. Change 5 decreases the work outside the GPU.
 
 ![What each change bought](docs/img/chart_ladder.svg)
 
-### 1. Read the answer from one forward pass
+### 1. Shared text first, aligned to 128 tokens
 
-The prompt ends with `Answer: (`, so the next token is the option letter. vLLM runs with `max_tokens=1` and returns the logprobs of the 26 letter tokens. The gateway keeps the first n letters (the menu size), divides by a temperature fitted per question type (1.13 for choice, 1.17 for yes/no, 1.14 for scores) and applies softmax. On held-out data this scores 87.0% accuracy at NLL 0.354; the untrained base model scored 81.4% at NLL 2.30.
-
-Letting the model reason first would cost tens to hundreds of sequential decode steps per question. It would also break the calibration: the temperatures were fitted to the single-pass distribution, and after a reasoning trace the final letter is usually close to certain.
-
-### 2. Put the shared text first and align it to the cache block
-
-Every question's prompt starts with the same system prompt and options, 128 to 1,152 tokens. vLLM reuses cached KV only for an exact prefix, and only in whole 128-token blocks. The prompt therefore puts the options first, pads them with a neutral token to the next multiple of 128, and puts the text that changes per request last:
+**Problem.** Each question repeats the system prompt and options: 128 to 1,152 tokens. vLLM reuses cached KV only for an exact prefix, and only in full 128-token blocks.\
+**Change.** Put the options first. Pad them to the next multiple of 128. Put the query last. Without the padding, the last block changes on each request, and the GPU computes up to 127 option tokens again.\
+**Result.** 83.4% of prompt tokens come from the cache. Each question computes 37 tokens. On the A100, throughput increased 6 to 15 times.
 
 ![Prompt layout](docs/img/prompt_layout.svg)
 
-Without the padding, the last options share a block with the text after them. That block's hash changes on every request, so up to 127 option tokens are recomputed each time. With it, 83.4% of prompt tokens in a measured batch came from cache, and only 37 tokens per question were computed. On the A100, moving from query-first to options-first prompts raised throughput 6 to 15 times.
+### 2. Question wording in the cache, no chat template
 
-### 3. Cache the question's wording too, and drop the chat template
+**Problem.** After change 1, each question still computed its wording (~14 tokens), the query, and the chat-template tail `<turn|>\n<|turn>model\n<|channel>thought\n<channel|>Answer: (` (~12 tokens).\
+**Change.** Put the question wording in the cached prefix, after the options. Replace the chat-template tail with `\nAnswer: (` (4 tokens).\
+**Result.** Computed tokens per 20-question request: ~740 to ~205. Requests/s at p95 ≤ 100 ms: 30 to 100.\
+**Limits.** Part of the gain comes from shorter queries: 3 tokens, not 19. The adapter must be retrained for this format.
 
-After step 2, each question still computed its wording (~14 tokens), the query, and Gemma's chat-template tail `<turn|>\n<|turn>model\n<|channel>thought\n<channel|>Answer: (` (~12 tokens). A question's wording never changes between requests, so it can join the cached prefix after the options, leaving only the query to compute. A plain `\nAnswer: (` (4 tokens) replaces the chat tail. Computed tokens per 20-question request fell from ~740 to ~205, and throughput at p95 ≤ 100 ms rose from 30 to 100 requests/s.
+### 3. CUDA graphs for the real step size
 
-Part of that gain comes from the traffic rather than the format. The plain-format tests used grocery search queries averaging 3.2 tokens; the chat-template baseline used banking support messages of about 19 tokens as queries. Accuracy in the plain format is unmeasured until the adapter is retrained on it.
+**Problem.** By default, vLLM captures CUDA graphs only for steps of 512 tokens or fewer. One 20-question request puts ~740 tokens in a step. All steps under load ran without graphs.\
+**Change.** Set `max_cudagraph_capture_size` to 8,192. Set `--max-num-batched-tokens` to 8,192, so that no step is larger than the captured range.\
+**Result.** One request (graphs to 4,096): 55 ms to 38 ms. Requests/s at p95 ≤ 100 ms: none (p95 was 117 ms at 10 requests/s) to 30. Requests/s at p95 ≤ 125 ms: 10 to 40 (graphs to 4,096), then 45 (graphs and steps to 8,192).\
+**Cost.** 65 s more startup time. 3.8 GiB of GPU memory.
 
-### 4. CUDA graphs that cover the real batch size
+### 4. Merged LoRA, FP8 weights
 
-vLLM captures CUDA graphs only for steps of up to 512 tokens by default. One 20-question request already puts ~740 new tokens into a step, so every step under load ran without graphs, paying kernel-launch overhead for each of the model's layers. Raising `max_cudagraph_capture_size` to 4,096 cut a single request from 55 to 38 ms. Under load it moved the 100 ms limit from unreachable (p95 was 117 ms at 10 requests/s) to 30 requests/s.
+**Problem.** A LoRA adapter adds two small matmuls to each adapted layer in each step. On the A100, this decreased throughput by 10% (100 vs 110 requests/s).\
+**Change.** Merge the adapter into the base weights (`W += B·A` in fp32, 205 modules). Quantize the merged model to FP8 when vLLM loads it.\
+**Result.** Accuracy stays the same: 86.8% (merged, FP8) vs 87.0% (bf16, LoRA). FP8 increased answers/s by 9% at 20 questions per request.\
+**Limits.** The FP8 gain is less than expected. We did not profile the cause. We store only the 149 MB adapter and merge on the serving machine.
 
-Graphs up to 8,192 tokens, with steps capped at 8,192 by `--max-num-batched-tokens` so no step falls outside the captured range, added about 5 requests/s at the 125 ms limit. Capture takes 65 s at startup and 3.8 GiB of GPU memory.
+### 5. Rust gateway
 
-### 5. Merge the LoRA, then quantize to FP8
+**Problem.** vLLM's API servers are Python processes that tokenize each prompt. One call per question adds one HTTP round trip and one JSON parse per question.\
+**Change.**
+- Tokenize in Rust. Send token ids to vLLM. The Rust output is identical to Python's on 3,270 test strings.
+- Send all questions of a request in one call.
+- Route by question set, so that the same questions go to the engine that has them in its cache.
+- At startup, send every question to every engine to fill the caches.
 
-Serving the adapter as a LoRA adds extra low-rank matmuls to every adapted layer in every step; on the A100 that cost about 10% (100 vs 110 requests/s). Merging it into the base weights (`W += B·A` in fp32, 205 modules) removes them and lets vLLM quantize the whole model to FP8 at load time. Merged FP8 scored 86.8% at NLL 0.352, against 87.0% at 0.354 for the bf16 LoRA. Only the 149 MB adapter is stored; the merge is rebuilt on the serving machine.
-
-FP8 gained less than its arithmetic advantage suggests: 9% more answers/s at 20 questions per request. Our reading is that this is a mixture-of-experts model with 128 experts, so each expert sees a small matmul per step, and steps are bound by memory traffic and overheads more than by arithmetic. We did not profile this.
-
-### 6. A gateway that keeps a customer's request together
-
-The gateway does four things vLLM does not:
-
-- **Tokenizes in Rust.** The Hugging Face `tokenizers` crate runs in-process, so vLLM receives token ids and its Python API servers skip tokenization. The output matched Python's on all 3,270 test strings.
-- **Sends one call per customer request.** All 20 prompts go in one completions request: one HTTP round trip and one JSON parse instead of twenty, and all 20 prompts reach the scheduler together.
-- **Routes by question set.** A hash of the request's questions picks a home engine, so the same questions keep landing on the engine that has their options cached. vLLM's own data parallelism spreads a request's prompts across engines and assumes one GPU per engine.
-- **Warms every engine at startup** with every question, so early traffic does not pay for cache misses.
-
-We did not benchmark the gateway against vLLM's own tokenizing endpoint in isolation.
+**Result.** Not measured separately.
 
 ## What did not help
 
-**Two engines on one GPU.** vLLM's engine runs its scheduler on one CPU thread. In an early offline test (about 440 computed tokens per request), that thread sat at 100% while the GPU was 78% busy, so two engines sharing the GPU under MPS looked like a way to double the scheduler. In the load test each request computed about 740 tokens, and the GPU became the bottleneck. Capacity stayed at about 72 requests/s with two engines, p95 got slightly worse, and each engine got an eighth of the single engine's KV cache. Scale out with one engine per GPU instead.
+**Two engines on one GPU (MPS).** In an offline test, the engine's scheduler thread used 100% of one CPU core while the GPU was 78% busy. A second engine looked like a way to add scheduler capacity. Under the real load, the GPU was the bottleneck. Capacity stayed at ~72 requests/s, p95 increased, and each engine got 1/8 of the KV cache. Use one engine per GPU.
 
 ![Engine settings](docs/img/chart_tuning_20q.svg)
 
@@ -111,7 +108,7 @@ All load tests use open-loop Poisson arrivals and measure latency from each requ
 
 ![Offline pipeline](docs/img/pipeline.svg)
 
-The adapter was trained on an A100 80 GB in Colab: bf16, one epoch, 750 steps, LoRA on the attention and MLP projections of every language layer. The A100 also ran the first serving experiments that found the prompt layout (step 2). Serving was then tuned on a Lambda H100 80 GB SXM5 with vLLM 0.35.0, torch 2.14 and CUDA 12.8.
+The adapter was trained on an A100 80 GB in Colab: bf16, one epoch, 750 steps, LoRA on the attention and MLP projections of every language layer. On the held-out test half it scores 87.0% accuracy at NLL 0.354, against 81.4% at NLL 2.30 for the base model. The A100 also ran the first serving experiments that found the prompt layout (change 1). Serving was then tuned on a Lambda H100 80 GB SXM5 with vLLM 0.35.0, torch 2.14 and CUDA 12.8.
 
 ## Status
 
