@@ -1,218 +1,206 @@
-"""Draws the architecture and prompt-layout diagrams as SVG, then renders PNGs with rsvg-convert.
+"""Architecture, prompt-layout and offline-pipeline diagrams as SVG (sized for a ~900 px README column).
 
-Run: python3 docs/diagrams/make_diagrams.py   (needs rsvg-convert: brew install librsvg)
+Run: python3 docs/diagrams/make_diagrams.py
 """
 import pathlib
-import subprocess
 from xml.sax.saxutils import escape
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "img"
-FONT = "Helvetica Neue, Helvetica, Arial, sans-serif"
-MONO = "SF Mono, Menlo, Andale Mono, monospace"
+SANS = "-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif"
+MONO = "'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace"
 
-INK, INK2, INK3 = "#191919", "#555555", "#8a8a8a"
-LINE = "#c9c9c9"
-SURFACE = "#ffffff"
-GW, GW_BG = "#257de0", "#eaf2fc"        # gateway: blue
-VL, VL_BG = "#00a383", "#e6f6f2"        # vLLM: aqua
-GPU, GPU_BG = "#6a4ce2", "#efecfc"      # GPU: violet
-CL_BG = "#f4f4f4"                       # client / neutral
-CACHED, COMPUTED = "#9dbbe6", "#f47230"  # prompt parts
+INK, INK2, INK3, RULE = "#1a1a1a", "#5c5c5c", "#8c8c8c", "#d9d9d9"
+PANEL = "#f7f7f7"
+BLUE, BLUE_BG = "#1f6fd1", "#eef4fc"
+AQUA, AQUA_BG = "#00876c", "#e9f6f2"
+VIOLET, VIOLET_BG = "#5b3fd6", "#f1eefc"
+CACHED = "#b9cdea"
+Q_SEG, MSG_SEG, TAIL_SEG = "#f8b183", "#f47230", "#b5490f"   # question, message/query, tail
 
 
 class Svg:
     def __init__(self, w, h):
-        self.w, self.h, self.parts = w, h, []
+        self.w, self.h, self.body = w, h, []
 
-    def add(self, s):
-        self.parts.append(s)
+    def __call__(self, s):
+        self.body.append(s)
 
-    def rect(self, x, y, w, h, fill, stroke="none", sw=1.5, r=10, dash=None):
-        d = f' stroke-dasharray="{dash}"' if dash else ""
-        self.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"{d}/>')
+    def rect(self, x, y, w, h, fill, stroke="none", sw=1, r=8):
+        self(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"/>')
 
-    def text(self, x, y, s, size=15, color=INK, weight=400, anchor="start", mono=False, italic=False):
-        fam = MONO if mono else FONT
-        st = ' font-style="italic"' if italic else ""
-        self.add(f'<text x="{x}" y="{y}" font-family="{fam}" font-size="{size}" fill="{color}" font-weight="{weight}" text-anchor="{anchor}" xml:space="preserve"{st}>{escape(s)}</text>')
+    def text(self, x, y, s, size=12, color=INK, weight=400, anchor="start", mono=False):
+        fam = MONO if mono else SANS
+        self(f'<text x="{x}" y="{y}" font-family="{fam}" font-size="{size}" fill="{color}" font-weight="{weight}" '
+             f'text-anchor="{anchor}" xml:space="preserve">{escape(s)}</text>')
 
-    def arrow(self, x1, y1, x2, y2, color=INK2, sw=2, dash=None):
-        d = f' stroke-dasharray="{dash}"' if dash else ""
-        self.add(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{color}" stroke-width="{sw}" marker-end="url(#ah)"{d}/>')
+    def arrow(self, x1, y1, x2, y2, color=INK3, sw=1.4):
+        self(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{color}" stroke-width="{sw}" marker-end="url(#ah)"/>')
 
-    def save(self, name, scale=2):
-        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" viewBox="0 0 {self.w} {self.h}">'
-               f'<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
-               f'<path d="M0,0 L10,5 L0,10 z" fill="{INK2}"/></marker></defs>'
-               f'<rect width="100%" height="100%" fill="{SURFACE}"/>' + "".join(self.parts) + "</svg>")
-        (OUT / f"{name}.svg").write_text(svg)
-        subprocess.run(["rsvg-convert", "-z", str(scale), "-o", str(OUT / f"{name}.png"), str(OUT / f"{name}.svg")], check=True)
-        print("wrote", OUT / f"{name}.png")
+    def save(self, name):
+        head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" viewBox="0 0 {self.w} {self.h}">'
+                f'<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">'
+                f'<path d="M0,1 L9,5 L0,9 z" fill="{INK3}"/></marker>'
+                f'<filter id="sh" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-opacity="0.10"/></filter></defs>'
+                f'<rect width="100%" height="100%" fill="#ffffff"/>')
+        (OUT / f"{name}.svg").write_text(head + "\n".join(self.body) + "</svg>\n")
+        print("wrote", OUT / f"{name}.svg")
 
 
-def card(s, x, y, w, h, color, bg, title, subtitle=None):
-    s.rect(x, y, w, h, bg, color, sw=2, r=14)
-    s.text(x + 20, y + 34, title, 20, color, 700)
-    if subtitle:
-        s.text(x + 20, y + 56, subtitle, 13.5, INK2)
+def panel(s, x, y, w, h, color, bg, title, sub):
+    s('<g filter="url(#sh)">')
+    s.rect(x, y, w, h, bg, color, 1.4, 12)
+    s("</g>")
+    s.text(x + 16, y + 26, title, 15, color, 700)
+    s.text(x + 16, y + 44, sub, 11, INK2)
 
 
-def step(s, x, y, w, n, title, detail, color):
-    s.rect(x, y, w, 64, SURFACE, LINE, sw=1, r=8)
-    s.add(f'<circle cx="{x + 22}" cy="{y + 32}" r="13" fill="{color}"/>')
-    s.text(x + 22, y + 37, str(n), 14, SURFACE, 700, "middle")
-    s.text(x + 46, y + 27, title, 15, INK, 600)
-    s.text(x + 46, y + 48, detail, 12.5, INK2)
+def tile(s, x, y, w, h, title, lines, accent=None):
+    s.rect(x, y, w, h, "#ffffff", RULE, 1, 7)
+    if accent:
+        s.rect(x, y, 4, h, accent, r=2)
+    s.text(x + 14, y + 19, title, 12.5, INK, 600)
+    for i, line in enumerate(lines):
+        s.text(x + 14, y + 36 + 15 * i, line, 11, INK2)
 
 
 def architecture():
-    s = Svg(1640, 1010)
-    s.text(40, 52, "Gemma 4 decider: serving architecture", 26, INK, 700)
-    s.text(40, 80, "One H100 · Rust gateway + vLLM 0.35 · merged LoRA in FP8 · one forward pass per question, no text generation", 15, INK2)
-
+    s = Svg(960, 560)
     # client
-    card(s, 40, 130, 300, 470, INK3, CL_BG, "Client", "search front end / app")
-    s.text(60, 220, "POST /decide", 14, INK, 600, mono=True)
-    for i, line in enumerate(['{"message": "taco shells",', ' "questions": [', '   {"menu": "router",', '    "text": ""}, … up to 20', ' ]}']):
-        s.text(60, 246 + 21 * i, line, 12.5, INK2, mono=True)
-    s.text(60, 380, "Response", 14, INK, 600)
-    for i, line in enumerate(['{"answers": [', '  {"menu": "router",', '   "answer": "A",', '   "probs": [0.91, 0.06, 0.03]}', ' ], "engine": 0}']):
-        s.text(60, 406 + 21 * i, line, 12.5, INK2, mono=True)
+    panel(s, 16, 16, 184, 372, INK3, PANEL, "Client", "search front end")
+    s.text(32, 88, "POST /decide", 11.5, INK, 700, mono=True)
+    for i, line in enumerate(['{"message":', '  "taco shells",', ' "questions": [', '  {"menu": "router",', '   "text": ""}', '  … up to 20 ]}']):
+        s.text(32, 108 + 15 * i, line, 10.5, INK2, mono=True)
+    s.text(32, 232, "200 OK", 11.5, INK, 700, mono=True)
+    for i, line in enumerate(['{"answers": [', ' {"menu": "router",', '  "answer": "A",', '  "probs": [.91,.06,.03]', ' }]}']):
+        s.text(32, 252 + 15 * i, line, 10.5, INK2, mono=True)
 
     # gateway
-    gx, gw = 400, 480
-    card(s, gx, 130, gw, 470, GW, GW_BG, "Rust gateway", "axum + tokio · one ~230-line binary · decider-gateway")
-    steps = [
-        ("Tokenize in-process", "HF tokenizers crate; message once, each question once"),
-        ("Assemble token-id prompts", "cached menu prefix ids ++ question ++ query ++ tail"),
-        ("Pick ONE engine", "hash(menu set) → home engine; spill if overloaded"),
-        ("ONE batched call per request", "/v1/completions, max_tokens 1, 26 letter logprobs"),
-        ("Calibrated answer", "softmax over the menu's n options ÷ temperature"),
-    ]
+    gx, gw = 236, 300
+    panel(s, gx, 16, gw, 372, BLUE, BLUE_BG, "Rust gateway", "axum · tokio · tokenizers · ~230 lines")
+    steps = [("Tokenize in Rust", "message once, each question once"),
+             ("Build token-id prompts", "cached menu ids + question + query + tail"),
+             ("Route by menu set", "same menus → same engine → warm cache"),
+             ("One call per customer request", "N prompts · max_tokens 1 · 26 logprobs"),
+             ("Calibrate", "softmax over the menu's n options ÷ T")]
     for i, (t, d) in enumerate(steps):
-        step(s, gx + 20, 200 + 76 * i, gw - 40, i + 1, t, d, GW)
+        y = 68 + 63 * i
+        s.rect(gx + 12, y, gw - 24, 52, "#ffffff", RULE, 1, 7)
+        s(f'<circle cx="{gx + 32}" cy="{y + 26}" r="10" fill="{BLUE}"/>')
+        s.text(gx + 32, y + 30, str(i + 1), 11, "#ffffff", 700, "middle")
+        s.text(gx + 52, y + 22, t, 12.5, INK, 600)
+        s.text(gx + 52, y + 39, d, 11, INK2)
 
     # vLLM
-    vx, vw = 1030, 570
-    card(s, vx, 130, vw, 470, VL, VL_BG, "vLLM server (one per GPU)", "serve1_final.sh")
-    s.rect(vx + 20, 195, vw - 40, 70, SURFACE, LINE, sw=1, r=8)
-    s.text(vx + 40, 222, "API server processes × 4", 15, INK, 600)
-    s.text(vx + 40, 244, "parse JSON of token ids · no tokenization · access log off", 12.5, INK2)
-    s.arrow(vx + vw / 2, 265, vx + vw / 2, 290)
-    s.text(vx + vw / 2 + 10, 283, "ZMQ", 11.5, INK3)
-    s.rect(vx + 20, 292, vw - 40, 110, SURFACE, LINE, sw=1, r=8)
-    s.text(vx + 40, 319, "EngineCore: scheduler loop (1 CPU thread)", 15, INK, 600)
-    for i, line in enumerate(["continuous batching · chunked prefill · ≤ 8,192 tokens per step",
-                              "prefix cache: 128-token blocks, menus computed once, then reused",
-                              "max 256 sequences · max-model-len 4,096"]):
-        s.text(vx + 40, 343 + 21 * i, line, 12.5, INK2)
-    s.arrow(vx + vw / 2, 402, vx + vw / 2, 428)
-    s.rect(vx + 20, 430, vw - 40, 150, GPU_BG, GPU, sw=2, r=8)
-    s.text(vx + 40, 458, "GPU: NVIDIA H100 80 GB", 15, GPU, 700)
-    for i, line in enumerate(["Gemma 4 26B-A4B (MoE, ~4B active) + LoRA merged into weights",
-                              "FP8 weights (online quantization), 24.7 GiB",
-                              "CUDA graphs for every step size up to 8,192 tokens",
-                              "KV cache ≈ 190k tokens",
-                              "output: logprobs of the 26 option letters, 1 token"]):
-        s.text(vx + 40, 482 + 21 * i, line, 12.5, INK2)
+    vx, vw = 592, 352
+    panel(s, vx, 16, vw, 372, AQUA, AQUA_BG, "vLLM 0.35", "one engine per GPU · serve1_final.sh")
+    tile(s, vx + 12, 68, vw - 24, 50, "4 API server processes", ["parse token ids · no tokenizer · access log off"], AQUA)
+    s.arrow(vx + vw / 2, 118, vx + vw / 2, 132)
+    tile(s, vx + 12, 134, vw - 24, 82, "EngineCore · one scheduler thread",
+         ["continuous batching · ≤ 8,192 tokens per step", "prefix cache in 128-token blocks", "menus computed once, then reused"], AQUA)
+    s.arrow(vx + vw / 2, 216, vx + vw / 2, 230)
+    s.rect(vx + 12, 232, vw - 24, 144, VIOLET_BG, VIOLET, 1.2, 7)
+    s.text(vx + 26, 253, "H100 80 GB", 12.5, VIOLET, 700)
+    for i, line in enumerate(["Gemma 4 26B-A4B (MoE, ~4B active per token)", "LoRA merged into weights · FP8 · 24.7 GiB",
+                              "CUDA graphs for every step ≤ 8,192 tokens", "KV cache ≈ 190k tokens",
+                              "output: 1 token → logprobs of 26 letters"]):
+        s.text(vx + 26, 274 + 19 * i, line, 11, INK2)
 
-    # request / response arrows
-    s.arrow(340, 300, gx - 4, 300)
-    s.text(370, 290, "HTTP", 12, INK3, anchor="middle")
-    s.arrow(gx - 4, 440, 344, 440)
-    s.arrow(gx + gw, 300, vx - 4, 300)
-    s.text((gx + gw + vx) / 2, 268, "N token-id prompts", 12, INK2, anchor="middle")
-    s.text((gx + gw + vx) / 2, 286, "in one request", 12, INK2, anchor="middle")
-    s.arrow(vx - 4, 440, gx + gw + 4, 440)
-    s.text((gx + gw + vx) / 2, 430, "letter logprobs", 12, INK2, anchor="middle")
+    # wires
+    s.arrow(200, 150, gx - 3, 150)
+    s.arrow(gx, 250, 203, 250)
+    s.arrow(gx + gw, 150, vx - 3, 150)
+    s.text((gx + gw + vx) / 2, 142, "token ids", 10, INK3, anchor="middle")
+    s.arrow(vx, 250, gx + gw + 3, 250)
+    s.text((gx + gw + vx) / 2, 242, "logprobs", 10, INK3, anchor="middle")
 
-    # scale out
-    y = 640
-    s.rect(40, y, 1560, 130, CL_BG, LINE, sw=1, r=14)
-    s.text(60, y + 34, "Scaling out", 18, INK, 700)
-    s.text(60, y + 60, "One engine per GPU, all behind the same gateway (--backends a,b,c). A customer's questions never split across engines,", 13.5, INK2)
-    s.text(60, y + 80, "and the same menu set keeps landing on the engine whose prefix cache already holds it.", 13.5, INK2)
-    s.text(60, y + 108, "Two engines sharing one GPU (MPS) gave no gain once the GPU was the bottleneck.", 13.5, INK2, italic=True)
-    bx = 1080
-    s.rect(bx, y + 30, 130, 70, GW_BG, GW, sw=2, r=8)
-    s.text(bx + 65, y + 71, "gateway", 14, GW, 700, "middle")
-    for i in range(3):
-        ey = y + 14 + 36 * i
-        s.rect(bx + 220, ey, 170, 28, VL_BG, VL, sw=1.5, r=6)
-        s.text(bx + 305, ey + 19, f"GPU {i + 1} · vLLM" if i < 2 else "GPU N · vLLM", 12.5, VL, 700, "middle")
-        s.arrow(bx + 130, y + 65, bx + 216, ey + 14, sw=1.5)
-
-    # offline pipeline
-    y = 810
-    s.text(40, y, "Offline (not in the request path)", 18, INK, 700)
-    boxes = [("Train LoRA", "A100 80 GB, Colab\n1 epoch · 87.0% acc"),
-             ("Adapter", "GitHub release adapter-v1\n+ Google Drive"),
-             ("merge_lora.py", "base from Hugging Face\nW += B·A, local disk only"),
-             ("prep_gateway.py / prep_plain.py", "menu prefixes → token ids\npadded to 128-token blocks"),
-             ("Serve", "FP8 engine + gateway\nwarm-up fills the cache")]
-    bw, gap = 280, 40
-    for i, (t, d) in enumerate(boxes):
-        x = 40 + i * (bw + gap)
-        s.rect(x, y + 20, bw, 92, SURFACE, LINE, sw=1.5, r=10)
-        s.text(x + 16, y + 48, t, 14.5, INK, 700)
-        for j, line in enumerate(d.split("\n")):
-            s.text(x + 16, y + 72 + 20 * j, line, 12.5, INK2)
-        if i:
-            s.arrow(x - gap + 4, y + 66, x - 4, y + 66)
-    s.text(40, 990, "Status 2026-12-12 · details in docs/architecture.md", 12, INK3)
+    # scale-out
+    s.rect(16, 408, 928, 136, PANEL, RULE, 1, 12)
+    s.text(32, 434, "Scaling out", 13, INK, 700)
+    for i, line in enumerate(["One engine per GPU behind one gateway. A customer's questions",
+                              "never split across engines, and a menu set keeps landing on the",
+                              "engine whose prefix cache holds it. Two engines sharing one GPU",
+                              "under MPS added no capacity once the GPU was the bottleneck."]):
+        s.text(32, 456 + 18 * i, line, 11.5, INK2)
+    bx = 560
+    s.rect(bx, 452, 110, 52, BLUE_BG, BLUE, 1.4, 8)
+    s.text(bx + 55, 483, "gateway", 12, BLUE, 700, "middle")
+    for i, lab in enumerate(["GPU 1 · vLLM", "GPU 2 · vLLM", "GPU N · vLLM"]):
+        y = 428 + 36 * i
+        s.rect(bx + 190, y, 150, 26, AQUA_BG, AQUA, 1.2, 6)
+        s.text(bx + 265, y + 17, lab, 11, AQUA, 700, "middle")
+        s.arrow(bx + 110, 478, bx + 187, y + 13)
     s.save("architecture")
 
 
 def prompt_layout():
     rows = [
-        ("Chat-template baseline", "20 questions · banking messages", "pad → 128", 37,
-         ["question ~14", "message ~19", "chat tail ~12"], "~740", "30 / 45"),
-        ("A20", "20 questions · question text per request", "pad → 128", 21,
-         ["Q: question ~14", "query ~3", "tail 4"], "~430", "80 / 90"),
-        ("B20", "20 questions · question cached", "+ question, pad → 128", 10,
-         ["Query: ~3 + 3", "tail 4"], "~205", "100 / 100–110"),
-        ("B1", "1 question · search router", "+ question, pad → 128", 10,
-         ["Query: ~3 + 3", "tail 4"], "~10", "2,000 / ~2,450"),
+        ("Chat-template baseline", "20 q · banking messages", "system + options menu", "pad → 128-token block",
+         [(14, Q_SEG, "question"), (11, MSG_SEG, "message"), (12, TAIL_SEG, "chat tail")], "~740", "30 / 45"),
+        ("A20", "20 q · question sent", "system + options menu", "pad → 128-token block",
+         [(14, Q_SEG, "question"), (3, MSG_SEG, ""), (4, TAIL_SEG, "")], "~430", "80 / 90"),
+        ("B20", "20 q · question cached", "system + menu + question", "pad → 128-token block",
+         [(3, Q_SEG, ""), (3, MSG_SEG, ""), (4, TAIL_SEG, "")], "~205", "100 / 100–110"),
+        ("B1", "1 q · search router", "system + menu + question", "pad → 128-token block",
+         [(3, Q_SEG, ""), (3, MSG_SEG, ""), (4, TAIL_SEG, "")], "~10", "2,000 / ~2,450"),
     ]
-    s = Svg(1700, 300 + 130 * len(rows))
-    s.text(40, 52, "Prompt layout: what is cached and what is computed per request", 26, INK, 700)
-    s.text(40, 80, "Each question is one prompt. Only the orange part is new work for the GPU; it sets throughput. One H100, one engine.", 15, INK2)
-
-    cx, cw, unit = 330, 420, 10.5        # cached block is schematic; computed width is to scale (px per token)
-    hx = cx + cw + 30 + 37 * unit + 95
-    s.text(cx, 132, "CACHED (identical across requests, 128–1,152 tokens; not to scale)", 12.5, INK3, 600)
-    s.text(cx + cw + 30, 132, "COMPUTED per question (to scale)", 12.5, INK3, 600)
-    s.text(hx, 132, "tokens / request", 12.5, INK3, 600)
-    s.text(hx + 160, 132, "max req/s at p95 ≤ 100 / ≤ 125 ms", 12.5, INK3, 600)
-
-    for i, (name, sub, cached_note, comp, segs, per_req, rps) in enumerate(rows):
-        y = 160 + 130 * i
-        s.text(40, y + 34, name, 19, INK, 700)
-        s.text(40, y + 58, sub, 13, INK2)
-        s.rect(cx, y + 4, cw, 80, CACHED, r=6)
-        s.text(cx + 14, y + 37, "bos + system + options menu", 13.5, INK, 600)
-        s.text(cx + 14, y + 58, cached_note, 12.5, INK)
-        x = cx + cw + 30
-        s.text(x - 15, y + 48, "+", 18, INK3, 700, "middle")
-        total = comp * unit
-        s.rect(x, y + 4, total, 80, COMPUTED, r=6)
-        # segment labels inside the computed bar
-        for j, seg in enumerate(segs):
-            s.text(x + 10, y + 26 + 21 * j, seg, 12.5, SURFACE, 600)
-        s.text(x + total + 10, y + 48, f"{comp} tok", 13, INK2)
-        s.text(hx, y + 48, per_req, 18, INK, 700)
-        s.text(hx + 160, y + 48, rps, 18, INK, 700)
+    s = Svg(960, 112 + 70 * len(rows) + 56)
+    cx, cw, gx, unit = 176, 196, 400, 5.6
+    tx, rx = 672, 772
+    s.text(cx, 28, "CACHED, not to scale", 10.5, INK3, 600)
+    s.text(gx, 28, "COMPUTED per question, to scale", 10.5, INK3, 600)
+    s.text(tx, 28, "TOKENS / REQ", 10.5, INK3, 600)
+    s.text(rx, 28, "REQ/S AT P95 ≤ 100 / ≤ 125 MS", 10.5, INK3, 600)
+    lx = gx
+    for col, lab in [(Q_SEG, "question (or “Query:” label)"), (MSG_SEG, "message / query"), (TAIL_SEG, "answer tail")]:
+        s.rect(lx, 44, 11, 11, col, r=2)
+        s.text(lx + 16, 54, lab, 10.5, INK2)
+        lx += 16 + len(lab) * 5.6 + 18
+    for i, (name, sub, c1, c2, segs, per_req, rps) in enumerate(rows):
+        y = 82 + 70 * i
+        s.text(16, y + 22, name, 13.5, INK, 700)
+        s.text(16, y + 40, sub, 11, INK2)
+        s.rect(cx, y + 4, cw, 46, CACHED, r=5)
+        s.text(cx + 12, y + 23, c1, 11.5, INK, 600)
+        s.text(cx + 12, y + 40, c2, 10.5, INK2)
+        x = gx
+        for n, col, lab in segs:
+            w = n * unit
+            s.rect(x, y + 4, w - 2, 46, col, r=3)
+            if lab:
+                s.text(x + 7, y + 31, lab, 10.5, "#ffffff" if col != Q_SEG else INK, 600)
+            x += w
+        total = sum(n for n, _, _ in segs)
+        s.text(x + 8, y + 31, f"{total} tok", 11, INK2)
+        s.text(tx, y + 32, per_req, 14, INK, 700)
+        s.text(rx, y + 32, rps, 14, INK, 700)
         if i < len(rows) - 1:
-            s.add(f'<line x1="40" y1="{y + 108}" x2="1600" y2="{y + 108}" stroke="#ececec" stroke-width="1"/>')
-
-    y = 160 + 130 * len(rows) + 10
-    s.text(40, y + 20, "The answer is read from the next-token logprobs of the option letters after the tail \"Answer: (\".", 13.5, INK2)
-    s.text(40, y + 42, "Plain-format rows (A20, B20, B1) are speed only: the adapter was trained on the chat template and must be retrained for this format.", 13.5, INK2)
-    s.text(40, y + 64, "Queries: grocery search terms, mean 3.2 tokens. Baseline messages carried a random reference number to defeat caching (~19 tokens).", 13.5, INK2)
+            s(f'<line x1="16" y1="{y + 62}" x2="944" y2="{y + 62}" stroke="#eeeeee"/>')
+    y = 82 + 70 * len(rows) + 12
+    s.text(16, y, "The answer is the next-token distribution over option letters after the tail “Answer: (”.", 11, INK2)
+    s.text(16, y + 17, "A20, B20 and B1 use the plain format and grocery queries (mean 3.2 tokens); the adapter must be retrained before their answers mean anything.", 11, INK2)
+    s.text(16, y + 34, "Baseline per-question cost is the 37 tokens measured from vLLM's cache counters; its load test added a 6-token reference to each message.", 11, INK2)
     s.save("prompt_layout")
+
+
+def pipeline():
+    s = Svg(960, 132)
+    s.text(16, 22, "OFFLINE, NOT IN THE REQUEST PATH", 10.5, INK3, 600)
+    steps = [("Train LoRA", ["A100 80 GB · 1 epoch", "87.0% held-out accuracy"]),
+             ("Store adapter only", ["release adapter-v1, 149 MB", "base weights never stored"]),
+             ("Merge", ["merge_lora.py: W += B·A", "fp32, local disk only"]),
+             ("Build menus", ["prep_*.py: menu → token ids", "padded to 128 tokens"]),
+             ("Serve", ["vLLM FP8 + gateway", "warm-up fills the cache"])]
+    w, gap = 168, 22
+    for i, (t, lines) in enumerate(steps):
+        x = 16 + i * (w + gap)
+        tile(s, x, 36, w, 78, t, lines, BLUE if i < 4 else AQUA)
+        if i:
+            s.arrow(x - gap + 3, 75, x - 3, 75)
+    s.save("pipeline")
 
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     architecture()
     prompt_layout()
+    pipeline()

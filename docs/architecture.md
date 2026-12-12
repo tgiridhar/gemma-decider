@@ -2,7 +2,7 @@
 
 A Rust gateway in front of vLLM serves a LoRA-tuned **Gemma 4 26B-A4B** (MoE: 26B parameters, ~4B active per token) as a **multiple-choice decision engine**. A request carries one user message, such as a search query, and up to 20 questions. Each question picks one option from a fixed menu. The answer to every question comes back as **calibrated probabilities over its options**, from **one forward pass**, with no text generation and no reasoning.
 
-![Serving architecture](img/architecture.png)
+![Serving architecture](img/architecture.svg)
 
 ## Components
 
@@ -70,7 +70,7 @@ The **load generator** (`src/bin/loadgen.rs`) sends open-loop Poisson arrivals a
 
 ### 3. Prompt: the key to throughput
 
-![Prompt layout](img/prompt_layout.png)
+![Prompt layout](img/prompt_layout.svg)
 
 ```
 ┌──────────────── cached (identical across requests) ───────────────┐┌──── computed per request ────┐
@@ -84,6 +84,8 @@ The **load generator** (`src/bin/loadgen.rs`) sends open-loop Poisson arrivals a
 
 ### 4. Offline pieces (not in the request path)
 
+![Offline pipeline](img/pipeline.svg)
+
 | Piece | Where |
 |---|---|
 | LoRA training (A100 80 GB, Colab) | notebook on Google Drive; adapter in release `adapter-v1` |
@@ -92,17 +94,10 @@ The **load generator** (`src/bin/loadgen.rs`) sends open-loop Poisson arrivals a
 | Accuracy check of the served model | `scripts/bench.py` |
 | Test traffic | `scripts/make_grocery_terms.py` |
 
-## Request lifecycle, measured
+## Where a request's time goes
 
-At 20 questions per request on one H100, chat-template format, about 30 req/s:
+Only end-to-end latency was measured; the stages were not timed separately.
 
-| Stage | Time |
-|---|---|
-| Gateway: parse JSON, tokenize ~20 short strings, build body | < 1 ms |
-| HTTP to vLLM, API-server parse, hand-off to EngineCore | ~1–2 ms |
-| Queueing for the next scheduler step | 0 to a few steps; this is what grows p95 under load |
-| GPU step: ~740 new tokens for this request plus others in the batch | ~15–35 ms |
-| Response, softmax, JSON | < 1 ms |
-| **Total** | p50 ~52 ms, p95 ~85 ms |
-
-The model call dominates. The gateway's job is to keep the engine's work minimal: ids only, one call, warm cache.
+- A single 20-question request on an idle engine takes 38 ms end to end (chat-template format, CUDA graphs up to 4,096 tokens). Almost all of that is the engine's forward pass over the request's ~740 new tokens; the gateway's tokenization and JSON work are small strings and integer lists.
+- Under load, latency grows because requests wait for the next scheduler step and steps get bigger. At 30 requests/s the same request takes p50 52 ms and p95 85 ms.
+- The router's single question takes 25 ms p50 at 200 requests/s, which bounds the fixed per-request cost of the whole path (HTTP, gateway, vLLM front end, one small forward pass).

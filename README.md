@@ -1,193 +1,127 @@
-# Gemma decider: a fast multiple-choice router on vLLM
+# gemma-decider
 
-A LoRA-tuned `google/gemma-4-26B-A4B-it` answers multiple-choice questions about a user message: intent routing, yes/no checks and 0–N scores. For each question it returns a **calibrated probability for every option**, read from a single forward pass. It is served by vLLM behind a small Rust gateway.
+A fine-tuned Gemma 4 26B-A4B that answers multiple-choice questions about a short user message, served by vLLM behind a 230-line Rust gateway. A request carries one message and up to 20 questions. Each question has a fixed menu of options, and the answer is a calibrated probability for every option. The model never generates text: each answer is the next-token distribution over the option letters, read from a single forward pass.
 
-Target workload: **20 questions per customer request, p95 latency ≤ 100 ms (≤ 125 ms acceptable), as many requests/s as possible.**
+On one H100:
 
-Work so far: training on an A100 80 GB (Colab), then serving tests on a Lambda **1× H100 80 GB SXM5**. Status as of 2026-12-12.
-
-**Docs:** [architecture](docs/architecture.md) (Rust gateway, tokenization, engine, prompt layout) · [test formats](docs/test_formats.md) (A20, B20, B1 prompt structure and results)
-
-![Serving architecture](docs/img/architecture.png)
-
-## Headline: single-question search router on 1 H100
-
-![B1 router latency vs load](docs/img/chart_router_b1.png)
-
-**2,000 requests/s at p50 60 ms, p95 81–86 ms, 0 errors** (two runs). One question per request: route a grocery search query to fast, RAG or agentic search.
-
-| Load (req/s) | p50 | p95 | p99 |
-|---|---|---|---|
-| 200 | 25 ms | 31 ms | 34 ms |
-| 1,000 | 36 ms | 45 ms | 57 ms |
-| **2,000** | **60 ms** | **81–86 ms** | 92–100 ms |
-| 2,500 | 88 ms | 123–134 ms (two runs) | 146–164 ms |
-| ~2,800–2,950 | capacity: beyond this the queue grows without bound | | |
-
-What this includes and assumes:
-- **Full path:** Rust gateway → vLLM → calibrated answer, measured from each request's scheduled send time with open-loop Poisson arrivals. The load generator ran on the same machine; network time between your services and the GPU box comes on top.
-- **Queries:** grocery search terms averaging ~3 tokens (80% short terms, 10% long-tail questions, 10% agentic requests). The options menu and question are cached, so ~10 tokens are computed per request.
-- **Speed only:** the plain prompt format; the current adapter was trained on the chat template, so answers aren't valid until it's retrained on this format. Retraining doesn't change the prompt shape, so speed is unaffected.
-- **Settings:** 1 vLLM engine, merged LoRA in FP8, prefix caching, CUDA graphs and steps up to 8,192 tokens, `ulimit -n 65536` on the gateway.
-- **Planning:** about 2,000 req/s per H100 for p95 ≤ 100 ms; for lower p50, run 1,000–1,500 req/s per GPU and add GPUs. About $0.68 per million decisions at $4.89/hr, at 2,000 req/s.
-- Prompt layout: [docs/test_formats.md](docs/test_formats.md#b1-1-question-per-request-the-search-intent-router). Raw output: `h100_serving/results/plain_results.txt` (rows `B1` and `B1-ulimit`).
-
-## Contents
-
-| Path | What it is |
-|---|---|
-| `checkpoint/adapter/` | Adapter config and `decision_config.json` (prompt format, letter readout, calibration temperatures). The weights, `adapter_model.safetensors` (149 MB), are attached to the GitHub release **adapter-v1**: `gh release download adapter-v1 -D checkpoint/adapter` |
-| `data/` | `demo_train.jsonl`, `demo_dev.jsonl`: training and held-out data |
-| `notebooks/` | Colab and Lambda notebooks plus the scripts that generate them (`make_nb*.py`) |
-| `a100/` | A100 benchmark scripts: single-question, prefix-caching and multi-question layouts |
-| `h100_serving/gateway/` | Rust gateway (`src/main.rs`) and open-loop load generator (`src/bin/loadgen.rs`) |
-| `h100_serving/scripts/` | LoRA merge, gateway config builders, vLLM launch scripts, accuracy check, traffic generator |
-| `h100_serving/results/` | Raw outputs of every H100 run quoted below |
-| `h100_serving/salvage/` | Everything copied off the H100 before shutdown: server logs, configs, traffic files, scripts as run, machine and software versions |
-| `docs/` | [architecture](docs/architecture.md), [test formats](docs/test_formats.md), images in `docs/img/`, generators in `docs/diagrams/` |
-
-## Architecture
-
-```
-client ──POST /decide {message, questions:[{menu, text}] × 20}──▶ Rust gateway (axum + tokio)
-                                                                  │ 1. tokenize message once, each question once (HF tokenizers, Rust)
-                                                                  │ 2. build 20 token-id prompts: [cached menu prefix][question][message][tail]
-                                                                  │ 3. pick ONE engine (cache-affinity hash on the menu set, spill if overloaded)
-                                                                  │ 4. ONE batched /v1/completions call, max_tokens=1, logprobs for the 26 letters
-                                                                  ▼
-                                                        vLLM 0.35 engine (H100)
-                                                        merged LoRA, FP8 weights, prefix cache,
-                                                        CUDA graphs up to 8,192 tokens
-                                                                  │
-                                       ◀── per question: softmax over its n options, temperature by type ──┘
-response {answers:[{menu, answer:"B", probs:[…]}], engine}
-```
-
-**Prompt layout** (per question):
-
-```
-[bos + system + options menu, padded to a 128-token boundary]   ← identical across requests: served from vLLM's prefix cache
-# Question\n{question text}\n\n# State\n{message}                ← computed per request
-<turn|>\n<|turn>model\n<|channel>thought\n<channel|>Answer: (   ← chat-template tail; next token is the answer letter
-```
-
-- **One token per question, no reasoning.** The thinking channel is opened and closed empty. The answer is the probability of each option letter after `Answer: (`. One forward pass gives the full distribution, which is what the calibration was fitted on.
-- **Readout:** `logprob_token_ids` = the 26 letter ids plus `return_tokens_as_token_ids`. The gateway renormalizes over the question's n options and applies the per-type temperature: choice 1.13, yes/no 1.17, score 1.14.
-- **The gateway's job:**
-  - Tokenize in Rust, so vLLM's Python front end only parses token ids.
-  - Keep a customer's 20 questions together in one call to one engine, so they share a scheduler step and the cached menus.
-  - Route by menu set so each engine's prefix cache stays warm.
-  - Warm every engine at startup.
-
-## Training (A100 80 GB, Colab)
-
-- LoRA on attention and MLP projections of all language layers (205 modules), bf16, 1 epoch, 750 steps on `demo_train.jsonl`.
-- Held-out test half:
-
-  | | Accuracy | NLL | ECE |
-  |---|---|---|---|
-  | Base model, untrained | 81.4% | 2.30 | 0.18 |
-  | Trained | **87.0%** | **0.354** | 0.03 |
-
-- Only the adapter is stored (Google Drive `MyDrive/decider-26b-a4b`, and this repo's release adapter-v1). Base and merged weights are never stored; the merge is rebuilt on the serving machine.
-
-## A100 serving results (bf16, LoRA on, offline vLLM)
-
-| Setup | Result |
-|---|---|
-| Message first, then question (240-token prompts) | 100 req/s with LoRA, 110 without |
-| **Options first + prefix caching** | 6–15× more |
-| Options first, prefix aligned to 128-token blocks, 1 question/message | 454 messages/s, p50 28 ms |
-| Same, 5 questions/message | 109 messages/s = **547 questions/s**, p50 55 ms |
-| Same, 20 questions/message | 25 messages/s = 498 questions/s, p50 75 ms |
-
-Above that the A100 was **CPU-bound**: the GPU was only 62–72% busy, because vLLM's scheduler is one Python thread.
-
-## H100 serving results
-
-### Offline engine throughput (LoRA on, options first, aligned)
-
-| Questions/message | bf16 questions/s, p50 / p90 | FP8 questions/s, p50 / p90 |
+| Workload | Requests/s at p95 ≤ 100 ms | p50 / p95 |
 |---|---|---|
-| 1 | 1,098 (long run), 17 / 18 ms | 197, 15 / 15 ms (short run, startup stall) |
-| 5 | 1,228, 33 / 36 ms | 919, 28 / 31 ms |
-| 20 | 1,346, 41 / 96 ms | **1,465**, 35 / 98 ms |
+| 1 question per request: route a search query to fast, RAG or agentic search | **2,000** | 60 / 84 ms |
+| 20 questions per request, question cached with its menu | **100** (2,000 answers/s) | 63 / 98 ms |
+| 20 questions per request, question text sent each time | **80** | 58 / 89 ms |
+| 20 questions per request, original chat-template prompt | **30** | 52 / 85 ms |
 
-**Accuracy check of the served model:** the LoRA was merged into the weights (`merge_lora.py`, W += B·A in fp32) and served in FP8. It scored **86.8% / NLL 0.352**, the same as the notebook's 87.0% / 0.354.
+The first three rows use a plain prompt format that the current adapter was not trained on, so they measure speed only. The last row is the format the adapter was trained and validated on. Retraining for the plain format is the next step (see [Status](#status)).
 
-### Online, through the gateway
+![Serving architecture](docs/img/architecture.svg)
 
-Workload: 20 questions per request, 20 fixed menus, a unique message per request, Poisson arrivals, latency measured from the scheduled arrival time, and 20–30 s per rate.
+## Why it is fast
 
-| Setup | Max req/s, p95 ≤ 100 ms | Max req/s, p95 ≤ 125 ms | Capacity |
-|---|---|---|---|
-| 1 engine, default CUDA graphs (≤ 512 tokens) | none (p95 117 ms already at 10) | ~10 (p95 117 ms) | — |
-| 1 engine, CUDA graphs ≤ 4,096 tokens | **30** (p50 55, p95 89 ms) | ~38 | ~71 req/s |
-| 2 engines on one GPU (MPS), graphs ≤ 4,096 | 30 (p95 93 ms) | ~38 | ~73 req/s |
-| **1 engine, graphs ≤ 8,192 + 8,192-token step cap (final)** | **30–35** (p95 85 / 101 ms) | **45** (p50 66, p95 119 ms) | ≥ 59 req/s (not pushed further) |
+Once the engine was configured properly, the GPU was the bottleneck, and throughput tracked one number: how many new tokens the GPU computes per customer request. That number fell from about 740 to about 205 for a 20-question request, and to about 10 for the one-question router. Everything below either shrinks it or stops the engine from wasting GPU time around it.
 
-![p95 vs load for each engine setting](docs/img/chart_tuning_20q.png)
+![What each change bought](docs/img/chart_ladder.svg)
 
-**Best so far: 45 customer requests/s = 900 questions/s at p95 ≤ 125 ms on one H100.** That's about $30 per million customer requests at $4.89/hr.
+### 1. Read the answer from one forward pass
 
-### Plain prompt format and grocery traffic (speed only)
+The prompt ends with `Answer: (`, so the next token is the option letter. vLLM runs with `max_tokens=1` and returns the logprobs of the 26 letter tokens. The gateway keeps the first n letters (the menu size), divides by a temperature fitted per question type (1.13 for choice, 1.17 for yes/no, 1.14 for scores) and applies softmax. On held-out data this scores 87.0% accuracy at NLL 0.354; the untrained base model scored 81.4% at NLL 2.30.
 
-These runs drop the chat-template tail (`prep_plain.py`) and send grocery search queries (`make_grocery_terms.py`): 80% short terms such as "milk", 10% long-tail questions such as "help me plan for taco night", and 10% agentic requests such as "find deals this week". The current adapter never saw this format, so **answers are not meaningful; these tests measure speed only.** Exact prompt layouts are in [docs/test_formats.md](docs/test_formats.md).
+Letting the model reason first would cost tens to hundreds of sequential decode steps per question. It would also break the calibration: the temperatures were fitted to the single-pass distribution, and after a reasoning trace the final letter is usually close to certain.
 
-![Prompt layout: cached vs computed](docs/img/prompt_layout.png)
+### 2. Put the shared text first and align it to the cache block
 
-![Plain format vs chat template](docs/img/chart_formats_20q.png)
+Every question repeats a system prompt and an options menu of 128 to 1,152 tokens. vLLM reuses cached KV only for an exact prefix, and only in whole 128-token blocks. The prompt therefore puts the menu first, pads it with a neutral token to the next multiple of 128, and puts the per-request text last:
 
-| Test | Computed tokens / request | Max req/s, p95 ≤ 100 ms | Max req/s, p95 ≤ 125 ms |
-|---|---|---|---|
-| Chat-template baseline (above) | ~740 | 30 | 45 |
-| **A20:** 20 questions, question text sent per request | ~430 | **80** (p95 89 ms) | **90** (p95 109 ms) |
-| **B20:** 20 questions, question cached per menu, only the query computed | ~205 | **100** (p95 98 ms) | ~100–110 |
-| **B1:** 1 question, search intent router (fast / RAG / agentic) | ~10 | **2,000** (p50 61, p95 84 ms) | **2,500** (p50 88, p95 123 ms) |
+![Prompt layout](docs/img/prompt_layout.svg)
 
-## Learnings
+Without the padding, the end of the menu shares a block with the question. That block's hash changes on every request, so up to 127 menu tokens are recomputed each time. With it, 83.4% of prompt tokens in a measured batch came from cache, and only 37 tokens per question were computed. On the A100, moving from message-first to options-first prompts raised throughput 6 to 15 times.
 
-1. **Put what's shared first and align it to the cache block.** vLLM's prefix cache works in whole blocks: 128 tokens for this model on these GPUs. Options and instructions go first, padded to a 128-token multiple, and the per-request text goes last. That alone gave 6–15× on the A100. In the menu test, 83.4% of prompt tokens came from the cache.
-2. **Raise the CUDA graph size.** vLLM captures graphs only up to 512 tokens per step by default. A 20-question request is ~740 new tokens, so every step ran without graphs. Raising `max_cudagraph_capture_size` cut single-request latency from 55 to 38 ms and moved the p95-under-100-ms rate from none (even 10 req/s missed) to 30 req/s. Going to 8,192 and capping steps at 8,192 tokens added ~5 req/s at the 125 ms limit.
-3. **The bottleneck depends on tokens computed per request.**
-   - Few computed tokens (fixed questions, ~440 per request): the engine's single Python scheduler thread is the limit (one core at 100%, GPU ~75%).
-   - Question text computed per request (~740 tokens): the GPU is the limit.
-   - So the best lever now is **fewer computed tokens per question**: shorter wrapping, and caching the question text when it's fixed per menu.
-4. **More engines on one GPU didn't help once the GPU was the limit.** Two vLLM engines under MPS reached the same capacity as one (~72 req/s) with slightly worse tail latency. MPS beats MIG for this, since both engines share all compute, but neither creates GPU time. Scale with more GPUs, one engine each, behind the same gateway.
-5. **Keep a customer's questions together.** One batched call per customer request to one engine keeps the 20 questions in the same scheduler step and on the engine whose cache holds their menus. vLLM's built-in data parallelism spreads prompts across engines and assumes one GPU per engine.
-6. **The MoE model is far from peak FLOPs.** It has 128 experts with a few active per token. A step of a few thousand tokens gives each expert a small matrix multiply, so FP8 helps less than you'd expect (+9% at 20 questions). Bigger steps are more efficient but break the latency target.
-7. **Benchmark hygiene matters.**
-   - Use open-loop arrivals with latency measured from the scheduled send time.
-   - Use a unique message per request; repeated prompts hit vLLM's full-prompt cache and inflate results.
-   - Discard the first rate (warm-up).
-   - Don't trust short runs: a one-off ~4 s stall made one test look 4× slower.
-8. **Merge the LoRA for serving.** Merged FP8 matched the LoRA's accuracy and avoids LoRA kernels in every step.
+### 3. Cache the question too, and drop the chat template
 
-## Next steps
+After step 2, each question still computed its question text (~14 tokens), the message, and Gemma's chat-template tail `<turn|>\n<|turn>model\n<|channel>thought\n<channel|>Answer: (` (~12 tokens). When a menu always asks the same question, the question can join the cached prefix, and a plain `\nAnswer: (` (4 tokens) can replace the chat tail. Computed tokens per 20-question request fell from ~740 to ~205, and throughput at p95 ≤ 100 ms rose from 30 to 100 requests/s.
 
-1. **Retrain for the serving layout:** options → question → message, with a short plain tail (`\nAnswer: (`) instead of the chat template. Options-first accuracy is currently unmeasured, and the plain format cuts computed tokens per question by about a third.
-2. **Re-run the accuracy check** (`scripts/bench.py`) on the retrained, merged FP8 model, then the same gateway sweep.
-3. **Scale out:** N GPUs × 1 engine behind the gateway, which already supports several backends.
+Part of that gain comes from the traffic rather than the format. The plain-format tests used grocery search terms averaging 3.2 tokens; the chat-template baseline used banking messages of about 19 tokens. Accuracy in the plain format is unmeasured until the adapter is retrained on it.
 
-## Before production
+### 4. CUDA graphs that cover the real batch size
 
-The gateway is a benchmark build. Two gaps to close first:
-- **Special-token smuggling:** user text is tokenized with special tokens enabled in the vocabulary, so a message containing `<turn|>` or `<|turn>` would become real control tokens and could steer the answer. Fix: reject or strip added-token strings in `message` and question `text`, or return 400 if any special-token id appears after encoding.
-- **No limits or auth:** it listens on `0.0.0.0:9000` without authentication and accepts any number of questions and any message length, and `/health` returns backend URLs. Fix: cap questions per request (for example 20) and message length, reject duplicate menus, bind to localhost or add auth, and drop backend URLs from `/health`.
-- **Error detail leaks:** 502 replies pass vLLM's error text and the engine index back to the client. Fix: return a generic error and log the detail on the server.
-- **Overload:** no load shedding; past capacity, latency grows to seconds. Fix: return 429 above an in-flight limit, and raise `ulimit -n` (the 1,024 default caused errors at ~3,000 req/s).
+vLLM captures CUDA graphs only for steps of up to 512 tokens by default. One 20-question request already puts ~740 new tokens into a step, so every step under load ran without graphs, paying kernel-launch overhead for each of the model's layers. Raising `max_cudagraph_capture_size` to 4,096 cut a single request from 55 to 38 ms. Under load it moved the 100 ms limit from unreachable (p95 was 117 ms at 10 requests/s) to 30 requests/s.
 
-## Running it
+Graphs up to 8,192 tokens, with steps capped at 8,192 by `--max-num-batched-tokens` so no step falls outside the captured range, added about 5 requests/s at the 125 ms limit. Capture takes 65 s at startup and 3.8 GiB of GPU memory.
+
+### 5. Merge the LoRA, then quantize to FP8
+
+Serving the adapter as a LoRA adds extra low-rank matmuls to every adapted layer in every step; on the A100 that cost about 10% (100 vs 110 requests/s). Merging it into the base weights (`W += B·A` in fp32, 205 modules) removes them and lets vLLM quantize the whole model to FP8 at load time. Merged FP8 scored 86.8% at NLL 0.352, against 87.0% at 0.354 for the bf16 LoRA. Only the 149 MB adapter is stored; the merge is rebuilt on the serving machine.
+
+FP8 gained less than its arithmetic advantage suggests: 9% more questions/s at 20 questions per message. Our reading is that this is a mixture-of-experts model with 128 experts, so each expert sees a small matmul per step, and steps are bound by memory traffic and overheads more than by arithmetic. We did not profile this.
+
+### 6. A gateway that keeps a customer's request together
+
+The gateway does four things vLLM does not:
+
+- **Tokenizes in Rust.** The Hugging Face `tokenizers` crate runs in-process, so vLLM receives token ids and its Python API servers skip tokenization. The output matched Python's on all 3,270 test strings.
+- **Sends one call per customer request.** All 20 prompts go in one completions request: one HTTP round trip and one JSON parse instead of twenty, and all 20 prompts reach the scheduler together.
+- **Routes by menu set.** A hash of the request's menus picks a home engine, so the same menus keep landing where they are cached. vLLM's own data parallelism spreads a request's prompts across engines and assumes one GPU per engine.
+- **Warms every engine at startup** with every menu, so early traffic does not pay for cache misses.
+
+We did not benchmark the gateway against vLLM's own tokenizing endpoint in isolation.
+
+## What did not help
+
+**Two engines on one GPU.** vLLM's engine runs its scheduler on one CPU thread. In an early test with fixed questions, that thread sat at 100% while the GPU was 78% busy, so two engines sharing the GPU under MPS looked like a way to double the scheduler. Once each request carried its own question text, the GPU became the bottleneck. Capacity stayed at about 72 requests/s with two engines, p95 got slightly worse, and each engine got an eighth of the single engine's KV cache. Scale out with one engine per GPU instead.
+
+![Engine settings](docs/img/chart_tuning_20q.svg)
+
+## Results
+
+The router holds p95 under 100 ms up to 2,000 requests/s and saturates at 2,800 to 2,950. Past that the queue grows without bound: at 3,500 requests/s, p95 reached 8 s and requests began timing out.
+
+![Router latency](docs/img/chart_router_b1.svg)
+
+For 20-question requests, cutting computed tokens moves the knee of the latency curve to the right:
+
+![Formats](docs/img/chart_formats_20q.svg)
+
+All load tests use open-loop Poisson arrivals and measure latency from each request's scheduled send time, so a slow server cannot hide its queue. Every request carries a different message, so vLLM's full-prompt cache cannot serve repeats. The client ran on the GPU machine, so network time to your services comes on top. Raw output is in `h100_serving/results/`, and prompt layouts for each test are in [docs/test_formats.md](docs/test_formats.md).
+
+## How it was built
+
+![Offline pipeline](docs/img/pipeline.svg)
+
+The adapter was trained on an A100 80 GB in Colab: bf16, one epoch, 750 steps, LoRA on the attention and MLP projections of every language layer. The A100 also ran the first serving experiments that found the prompt layout (step 2). Serving was then tuned on a Lambda H100 80 GB SXM5 with vLLM 0.35.0, torch 2.14 and CUDA 12.8.
+
+## Status
+
+- **Retrain for the plain format** (options, then question, then query, then `\nAnswer: (`) and rerun `scripts/bench.py`. Until then, only the chat-template row's answers are validated.
+- **Harden the gateway before production.** User text is tokenized with special tokens live, so a query containing `<turn|>` becomes a real control token. There are no limits on questions per request or message length, and no authentication. Error replies pass vLLM's error text to the client. There is no load shedding either, so past capacity latency climbs to seconds instead of returning 429.
+- **Raise `ulimit -n`.** At 1,024 open files, the gateway and load generator ran out of sockets near 3,000 requests/s.
+
+## Layout
+
+```
+checkpoint/adapter/      adapter config + decision_config.json (prompt format, letter ids, temperatures)
+                         weights: gh release download adapter-v1 -D checkpoint/adapter
+data/                    demo_train.jsonl, demo_dev.jsonl
+a100/                    A100 benchmarks: single question, prefix caching, multi-question layouts
+h100_serving/gateway/    Rust gateway (src/main.rs) and open-loop load generator (src/bin/loadgen.rs)
+h100_serving/scripts/    merge, menu builders, vLLM launch scripts, accuracy check, traffic generator
+h100_serving/results/    raw sweep output
+h100_serving/salvage/    everything copied off the H100: server logs, configs, scripts as run, versions
+docs/                    architecture.md, test_formats.md, img/ (SVG), diagrams/ (generators)
+notebooks/               Colab and Lambda notebooks and the scripts that generate them
+```
+
+## Run
 
 On a GPU machine with vLLM 0.35 (Python 3.12) and Rust:
 
 ```bash
-python scripts/merge_lora.py                        # base from Hugging Face + checkpoint/adapter → ~/merged (local disk only)
-python scripts/prep_gateway.py                      # menus, letter ids, temperatures → gateway_config.json
-./scripts/serve1_final.sh                           # vLLM on :8001
-cd gateway && cargo build --release
-./target/release/decider-gateway --backends http://127.0.0.1:8001          # :9000
-./target/release/loadgen --rates 30,20,30,40,50 --duration 30            # first rate is warm-up
+python h100_serving/scripts/merge_lora.py       # base from Hugging Face + adapter -> ~/merged (local disk)
+python h100_serving/scripts/prep_plain.py       # menus -> token ids, padded to 128 -> gateway configs
+./h100_serving/scripts/serve1_final.sh          # vLLM on :8001
+cd h100_serving/gateway && cargo build --release
+ulimit -n 65536
+./target/release/decider-gateway --backends http://127.0.0.1:8001 --config ~/gateway/gateway_plain_B.json
+./target/release/loadgen --messages ~/gateway/messages_grocery.jsonl --no-ref \
+    --questions ~/gateway/questions_router_B.json --rates 400,1000,2000,2500 --duration 20
 ```
 
-Paths in the scripts assume the Lambda layout (`~/merged`, `~/decider`, `~/gateway`).
+The first rate of each sweep warms the cache; discard it. Paths assume the Lambda layout (`~/merged`, `~/decider`, `~/gateway`). Diagrams and charts regenerate with `python3 docs/diagrams/make_diagrams.py` and `make_charts.py`.

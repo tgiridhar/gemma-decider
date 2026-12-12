@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="132" viewBox="0 0 960 132"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#8c8c8c"/></marker><filter id="sh" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-opacity="0.10"/></filter></defs><rect width="100%" height="100%" fill="#ffffff"/><text x="16" y="22" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#8c8c8c" font-weight="600" text-anchor="start" xml:space="preserve">OFFLINE, NOT IN THE REQUEST PATH</text>
+<rect x="16" y="36" width="168" height="78" rx="7" fill="#ffffff" stroke="#d9d9d9" stroke-width="1"/>
+<rect x="16" y="36" width="4" height="78" rx="2" fill="#1f6fd1" stroke="none" stroke-width="1"/>
+<text x="30" y="55" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">Train LoRA</text>
+<text x="30" y="72" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">A100 80 GB · 1 epoch</text>
+<text x="30" y="87" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">87.0% held-out accuracy</text>
+<rect x="206" y="36" width="168" height="78" rx="7" fill="#ffffff" stroke="#d9d9d9" stroke-width="1"/>
+<rect x="206" y="36" width="4" height="78" rx="2" fill="#1f6fd1" stroke="none" stroke-width="1"/>
+<text x="220" y="55" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">Store adapter only</text>
+<text x="220" y="72" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">release adapter-v1, 149 MB</text>
+<text x="220" y="87" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">base weights never stored</text>
+<line x1="187" y1="75" x2="203" y2="75" stroke="#8c8c8c" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="396" y="36" width="168" height="78" rx="7" fill="#ffffff" stroke="#d9d9d9" stroke-width="1"/>
+<rect x="396" y="36" width="4" height="78" rx="2" fill="#1f6fd1" stroke="none" stroke-width="1"/>
+<text x="410" y="55" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">Merge</text>
+<text x="410" y="72" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">merge_lora.py: W += B·A</text>
+<text x="410" y="87" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">fp32, local disk only</text>
+<line x1="377" y1="75" x2="393" y2="75" stroke="#8c8c8c" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="586" y="36" width="168" height="78" rx="7" fill="#ffffff" stroke="#d9d9d9" stroke-width="1"/>
+<rect x="586" y="36" width="4" height="78" rx="2" fill="#1f6fd1" stroke="none" stroke-width="1"/>
+<text x="600" y="55" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">Build menus</text>
+<text x="600" y="72" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">prep_*.py: menu → token ids</text>
+<text x="600" y="87" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">padded to 128 tokens</text>
+<line x1="567" y1="75" x2="583" y2="75" stroke="#8c8c8c" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="776" y="36" width="168" height="78" rx="7" fill="#ffffff" stroke="#d9d9d9" stroke-width="1"/>
+<rect x="776" y="36" width="4" height="78" rx="2" fill="#00876c" stroke="none" stroke-width="1"/>
+<text x="790" y="55" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">Serve</text>
+<text x="790" y="72" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">vLLM FP8 + gateway</text>
+<text x="790" y="87" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">warm-up fills the cache</text>
+<line x1="757" y1="75" x2="773" y2="75" stroke="#8c8c8c" stroke-width="1.4" marker-end="url(#ah)"/></svg>
