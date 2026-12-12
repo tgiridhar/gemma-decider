@@ -59,7 +59,7 @@ def ladder():
         ("CUDA graphs ≤ 4,096", 40, "p95 116 ms"),
         ("graphs + steps ≤ 8,192", 45, "p95 119 ms"),
         ("plain prompt, no chat template*", 90, "p95 109 ms"),
-        ("question moved into the cache*", 105, "100 req/s at p95 98 ms; 120 misses"),
+        ("question wording\nmoved into the cache*", 105, "100 req/s at p95 98 ms; 120 misses"),
     ]
     fig, ax = plt.subplots(figsize=(9.6, 4.3), dpi=100)
     fig.subplots_adjust(left=0.27, right=0.96, top=0.8, bottom=0.15)
@@ -79,7 +79,7 @@ def ladder():
     ax.spines["bottom"].set_visible(False)
     ax.tick_params(axis="y", labelsize=10.5, labelcolor=INK)
     ax.set_xlabel("customer requests/s (20 questions each)")
-    fig.text(0.02, 0.025, "* Plain-format rows also switch traffic to short grocery queries (3 tokens vs ~19) and are speed only until the adapter is retrained.",
+    fig.text(0.02, 0.025, "* Plain-format rows also switch queries from banking messages (~19 tokens) to grocery search terms (~3) and are speed only until the adapter is retrained.",
              fontsize=9, color=INK2)
     save(fig, "chart_ladder")
 
@@ -106,8 +106,8 @@ def formats():
                     "offered load (customer requests/s)", "p95 latency (ms)")
     data = [
         ("chat template\n~740 tok/req", S2, [20, 25, 30, 35, 40, 45, 50, 55, 60], [75.2, 80.2, 84.5, 101.3, 112.2, 118.8, 163.3, 152.2, 198.5], 0, 8),
-        ("A20: question sent\n~430 tok/req", S1, [30, 40, 50, 60, 70, 80, 90], [56.9, 62.9, 78.8, 79.5, 81.0, 89.0, 108.6], 38, -95),
-        ("B20: question cached\n~205 tok/req", S3, [40, 60, 80, 100, 120, 140], [59.0, 82.5, 81.0, 98.3, 146.2, 244.6], 0, 8),
+        ("A20: wording sent\n~430 tok/req", S1, [30, 40, 50, 60, 70, 80, 90], [56.9, 62.9, 78.8, 79.5, 81.0, 89.0, 108.6], 38, -95),
+        ("B20: wording cached\n~205 tok/req", S3, [40, 60, 80, 100, 120, 140], [59.0, 82.5, 81.0, 98.3, 146.2, 244.6], 0, 8),
     ]
     for lab, c, xs, ys, dy, dx in data:
         line(ax, xs, ys, c, lab, dy, dx)

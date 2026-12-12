@@ -3,20 +3,20 @@
 <text x="672" y="28" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#8c8c8c" font-weight="600" text-anchor="start" xml:space="preserve">TOKENS / REQ</text>
 <text x="772" y="28" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#8c8c8c" font-weight="600" text-anchor="start" xml:space="preserve">REQ/S AT P95 ≤ 100 / ≤ 125 MS</text>
 <rect x="400" y="44" width="11" height="11" rx="2" fill="#f8b183" stroke="none" stroke-width="1"/>
-<text x="416" y="54" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">question (or “Query:” label)</text>
-<rect x="590.8" y="44" width="11" height="11" rx="2" fill="#f47230" stroke="none" stroke-width="1"/>
-<text x="606.8" y="54" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">message / query</text>
-<rect x="708.8" y="44" width="11" height="11" rx="2" fill="#b5490f" stroke="none" stroke-width="1"/>
-<text x="724.8" y="54" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">answer tail</text>
+<text x="416" y="54" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">question wording</text>
+<rect x="523.6" y="44" width="11" height="11" rx="2" fill="#f47230" stroke="none" stroke-width="1"/>
+<text x="539.6" y="54" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">query (with its “Query:” label)</text>
+<rect x="731.2" y="44" width="11" height="11" rx="2" fill="#b5490f" stroke="none" stroke-width="1"/>
+<text x="747.2" y="54" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">answer tail</text>
 <text x="16" y="104" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1a1a1a" font-weight="700" text-anchor="start" xml:space="preserve">Chat-template baseline</text>
-<text x="16" y="122" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">20 q · banking messages</text>
+<text x="16" y="122" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">20 q · wording sent</text>
 <rect x="176" y="86" width="196" height="46" rx="5" fill="#b9cdea" stroke="none" stroke-width="1"/>
-<text x="188" y="105" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">system + options menu</text>
+<text x="188" y="105" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">system + options</text>
 <text x="188" y="122" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">pad → 128-token block</text>
 <rect x="400" y="86" width="76.39999999999999" height="46" rx="3" fill="#f8b183" stroke="none" stroke-width="1"/>
 <text x="407" y="113" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">question</text>
 <rect x="478.4" y="86" width="59.599999999999994" height="46" rx="3" fill="#f47230" stroke="none" stroke-width="1"/>
-<text x="485.4" y="113" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#ffffff" font-weight="600" text-anchor="start" xml:space="preserve">message</text>
+<text x="485.4" y="113" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#ffffff" font-weight="600" text-anchor="start" xml:space="preserve">query</text>
 <rect x="540.0" y="86" width="65.19999999999999" height="46" rx="3" fill="#b5490f" stroke="none" stroke-width="1"/>
 <text x="547.0" y="113" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#ffffff" font-weight="600" text-anchor="start" xml:space="preserve">chat tail</text>
 <text x="615.2" y="113" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">37 tok</text>
@@ -24,9 +24,9 @@
 <text x="772" y="114" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" fill="#1a1a1a" font-weight="700" text-anchor="start" xml:space="preserve">30 / 45</text>
 <line x1="16" y1="144" x2="944" y2="144" stroke="#eeeeee"/>
 <text x="16" y="174" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1a1a1a" font-weight="700" text-anchor="start" xml:space="preserve">A20</text>
-<text x="16" y="192" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">20 q · question sent</text>
+<text x="16" y="192" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">20 q · wording sent</text>
 <rect x="176" y="156" width="196" height="46" rx="5" fill="#b9cdea" stroke="none" stroke-width="1"/>
-<text x="188" y="175" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">system + options menu</text>
+<text x="188" y="175" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">system + options</text>
 <text x="188" y="192" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">pad → 128-token block</text>
 <rect x="400" y="156" width="76.39999999999999" height="46" rx="3" fill="#f8b183" stroke="none" stroke-width="1"/>
 <text x="407" y="183" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">question</text>
@@ -37,12 +37,11 @@
 <text x="772" y="184" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" fill="#1a1a1a" font-weight="700" text-anchor="start" xml:space="preserve">80 / 90</text>
 <line x1="16" y1="214" x2="944" y2="214" stroke="#eeeeee"/>
 <text x="16" y="244" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1a1a1a" font-weight="700" text-anchor="start" xml:space="preserve">B20</text>
-<text x="16" y="262" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">20 q · question cached</text>
+<text x="16" y="262" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">20 q · wording cached</text>
 <rect x="176" y="226" width="196" height="46" rx="5" fill="#b9cdea" stroke="none" stroke-width="1"/>
-<text x="188" y="245" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">system + menu + question</text>
+<text x="188" y="245" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">system + options + question</text>
 <text x="188" y="262" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">pad → 128-token block</text>
-<rect x="400" y="226" width="14.799999999999997" height="46" rx="3" fill="#f8b183" stroke="none" stroke-width="1"/>
-<rect x="416.8" y="226" width="14.799999999999997" height="46" rx="3" fill="#f47230" stroke="none" stroke-width="1"/>
+<rect x="400" y="226" width="31.599999999999994" height="46" rx="3" fill="#f47230" stroke="none" stroke-width="1"/>
 <rect x="433.6" y="226" width="20.4" height="46" rx="3" fill="#b5490f" stroke="none" stroke-width="1"/>
 <text x="464.0" y="253" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">10 tok</text>
 <text x="672" y="254" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" fill="#1a1a1a" font-weight="700" text-anchor="start" xml:space="preserve">~205</text>
@@ -51,14 +50,13 @@
 <text x="16" y="314" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13.5" fill="#1a1a1a" font-weight="700" text-anchor="start" xml:space="preserve">B1</text>
 <text x="16" y="332" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">1 q · search router</text>
 <rect x="176" y="296" width="196" height="46" rx="5" fill="#b9cdea" stroke="none" stroke-width="1"/>
-<text x="188" y="315" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">system + menu + question</text>
+<text x="188" y="315" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">system + options + question</text>
 <text x="188" y="332" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">pad → 128-token block</text>
-<rect x="400" y="296" width="14.799999999999997" height="46" rx="3" fill="#f8b183" stroke="none" stroke-width="1"/>
-<rect x="416.8" y="296" width="14.799999999999997" height="46" rx="3" fill="#f47230" stroke="none" stroke-width="1"/>
+<rect x="400" y="296" width="31.599999999999994" height="46" rx="3" fill="#f47230" stroke="none" stroke-width="1"/>
 <rect x="433.6" y="296" width="20.4" height="46" rx="3" fill="#b5490f" stroke="none" stroke-width="1"/>
 <text x="464.0" y="323" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">10 tok</text>
 <text x="672" y="324" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" fill="#1a1a1a" font-weight="700" text-anchor="start" xml:space="preserve">~10</text>
 <text x="772" y="324" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" fill="#1a1a1a" font-weight="700" text-anchor="start" xml:space="preserve">2,000 / ~2,450</text>
 <text x="16" y="374" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">The answer is the next-token distribution over option letters after the tail “Answer: (”.</text>
-<text x="16" y="391" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">A20, B20 and B1 use the plain format and grocery queries (mean 3.2 tokens); the adapter must be retrained before their answers mean anything.</text>
-<text x="16" y="408" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">Baseline per-question cost is the 37 tokens measured from vLLM's cache counters; its load test added a 6-token reference to each message.</text></svg>
+<text x="16" y="391" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">A20, B20 and B1: plain format, grocery search queries (mean 3.2 tokens); speed only until the adapter is retrained for this format.</text>
+<text x="16" y="408" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">Baseline: 37 tokens per question measured from vLLM's cache counters; its queries were banking support messages, plus a 6-token reference in the load test.</text></svg>

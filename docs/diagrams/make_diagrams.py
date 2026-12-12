@@ -78,10 +78,10 @@ def architecture():
     gx, gw = 236, 300
     panel(s, gx, 16, gw, 372, BLUE, BLUE_BG, "Rust gateway", "axum · tokio · tokenizers · ~230 lines")
     steps = [("Tokenize in Rust", "message once, each question once"),
-             ("Build token-id prompts", "cached menu ids + question + query + tail"),
-             ("Route by menu set", "same menus → same engine → warm cache"),
+             ("Build token-id prompts", "cached ids + question + query + tail"),
+             ("Route by question set", "same questions → same engine → warm cache"),
              ("One call per customer request", "N prompts · max_tokens 1 · 26 logprobs"),
-             ("Calibrate", "softmax over the menu's n options ÷ T")]
+             ("Calibrate", "softmax over the question's n options ÷ T")]
     for i, (t, d) in enumerate(steps):
         y = 68 + 63 * i
         s.rect(gx + 12, y, gw - 24, 52, "#ffffff", RULE, 1, 7)
@@ -96,7 +96,7 @@ def architecture():
     tile(s, vx + 12, 68, vw - 24, 50, "4 API server processes", ["parse token ids · no tokenizer · access log off"], AQUA)
     s.arrow(vx + vw / 2, 118, vx + vw / 2, 132)
     tile(s, vx + 12, 134, vw - 24, 82, "EngineCore · one scheduler thread",
-         ["continuous batching · ≤ 8,192 tokens per step", "prefix cache in 128-token blocks", "menus computed once, then reused"], AQUA)
+         ["continuous batching · ≤ 8,192 tokens per step", "prefix cache in 128-token blocks", "options computed once, then reused"], AQUA)
     s.arrow(vx + vw / 2, 216, vx + vw / 2, 230)
     s.rect(vx + 12, 232, vw - 24, 144, VIOLET_BG, VIOLET, 1.2, 7)
     s.text(vx + 26, 253, "H100 80 GB", 12.5, VIOLET, 700)
@@ -117,7 +117,7 @@ def architecture():
     s.rect(16, 408, 928, 136, PANEL, RULE, 1, 12)
     s.text(32, 434, "Scaling out", 13, INK, 700)
     for i, line in enumerate(["One engine per GPU behind one gateway. A customer's questions",
-                              "never split across engines, and a menu set keeps landing on the",
+                              "never split across engines, and a question set keeps landing on the",
                               "engine whose prefix cache holds it. Two engines sharing one GPU",
                               "under MPS added no capacity once the GPU was the bottleneck."]):
         s.text(32, 456 + 18 * i, line, 11.5, INK2)
@@ -134,14 +134,14 @@ def architecture():
 
 def prompt_layout():
     rows = [
-        ("Chat-template baseline", "20 q · banking messages", "system + options menu", "pad → 128-token block",
-         [(14, Q_SEG, "question"), (11, MSG_SEG, "message"), (12, TAIL_SEG, "chat tail")], "~740", "30 / 45"),
-        ("A20", "20 q · question sent", "system + options menu", "pad → 128-token block",
+        ("Chat-template baseline", "20 q · wording sent", "system + options", "pad → 128-token block",
+         [(14, Q_SEG, "question"), (11, MSG_SEG, "query"), (12, TAIL_SEG, "chat tail")], "~740", "30 / 45"),
+        ("A20", "20 q · wording sent", "system + options", "pad → 128-token block",
          [(14, Q_SEG, "question"), (3, MSG_SEG, ""), (4, TAIL_SEG, "")], "~430", "80 / 90"),
-        ("B20", "20 q · question cached", "system + menu + question", "pad → 128-token block",
-         [(3, Q_SEG, ""), (3, MSG_SEG, ""), (4, TAIL_SEG, "")], "~205", "100 / 100–110"),
-        ("B1", "1 q · search router", "system + menu + question", "pad → 128-token block",
-         [(3, Q_SEG, ""), (3, MSG_SEG, ""), (4, TAIL_SEG, "")], "~10", "2,000 / ~2,450"),
+        ("B20", "20 q · wording cached", "system + options + question", "pad → 128-token block",
+         [(6, MSG_SEG, ""), (4, TAIL_SEG, "")], "~205", "100 / 100–110"),
+        ("B1", "1 q · search router", "system + options + question", "pad → 128-token block",
+         [(6, MSG_SEG, ""), (4, TAIL_SEG, "")], "~10", "2,000 / ~2,450"),
     ]
     s = Svg(960, 112 + 70 * len(rows) + 56)
     cx, cw, gx, unit = 176, 196, 400, 5.6
@@ -151,7 +151,7 @@ def prompt_layout():
     s.text(tx, 28, "TOKENS / REQ", 10.5, INK3, 600)
     s.text(rx, 28, "REQ/S AT P95 ≤ 100 / ≤ 125 MS", 10.5, INK3, 600)
     lx = gx
-    for col, lab in [(Q_SEG, "question (or “Query:” label)"), (MSG_SEG, "message / query"), (TAIL_SEG, "answer tail")]:
+    for col, lab in [(Q_SEG, "question wording"), (MSG_SEG, "query (with its “Query:” label)"), (TAIL_SEG, "answer tail")]:
         s.rect(lx, 44, 11, 11, col, r=2)
         s.text(lx + 16, 54, lab, 10.5, INK2)
         lx += 16 + len(lab) * 5.6 + 18
@@ -177,8 +177,8 @@ def prompt_layout():
             s(f'<line x1="16" y1="{y + 62}" x2="944" y2="{y + 62}" stroke="#eeeeee"/>')
     y = 82 + 70 * len(rows) + 12
     s.text(16, y, "The answer is the next-token distribution over option letters after the tail “Answer: (”.", 11, INK2)
-    s.text(16, y + 17, "A20, B20 and B1 use the plain format and grocery queries (mean 3.2 tokens); the adapter must be retrained before their answers mean anything.", 11, INK2)
-    s.text(16, y + 34, "Baseline per-question cost is the 37 tokens measured from vLLM's cache counters; its load test added a 6-token reference to each message.", 11, INK2)
+    s.text(16, y + 17, "A20, B20 and B1: plain format, grocery search queries (mean 3.2 tokens); speed only until the adapter is retrained for this format.", 11, INK2)
+    s.text(16, y + 34, "Baseline: 37 tokens per question measured from vLLM's cache counters; its queries were banking support messages, plus a 6-token reference in the load test.", 11, INK2)
     s.save("prompt_layout")
 
 
@@ -188,7 +188,7 @@ def pipeline():
     steps = [("Train LoRA", ["A100 80 GB · 1 epoch", "87.0% held-out accuracy"]),
              ("Store adapter only", ["release adapter-v1, 149 MB", "base weights never stored"]),
              ("Merge", ["merge_lora.py: W += B·A", "fp32, local disk only"]),
-             ("Build menus", ["prep_*.py: menu → token ids", "padded to 128 tokens"]),
+             ("Build prompts", ["prep_*.py: options → token ids", "padded to 128 tokens"]),
              ("Serve", ["vLLM FP8 + gateway", "warm-up fills the cache"])]
     w, gap = 168, 22
     for i, (t, lines) in enumerate(steps):

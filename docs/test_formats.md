@@ -1,5 +1,7 @@
 # Test formats: A20, B20, B1
 
+> **Terms.** *Query*: the user's text, sent in the API field `message`. *Question*: what the model is asked about the query, with a fixed list of *options*; in the API a question and its options form a `menu`, and the question's wording is `text`. *Request*: one query plus 1 to 20 questions.
+
 Three load tests of the **plain prompt format**, with no Gemma chat template, on 1 H100 with 1 vLLM engine (FP8, merged LoRA, CUDA graphs and steps up to 8,192 tokens). They measure **speed only**. The adapter was trained on the chat-template format, so its answers in this format are not meaningful until it is retrained on it.
 
 Configs are built by `h100_serving/scripts/prep_plain.py`; traffic by `h100_serving/scripts/make_grocery_terms.py`.
@@ -12,7 +14,7 @@ Each request carries one grocery search query, drawn from 5,000 synthetic querie
 
 | Share | Kind | Examples |
 |---|---|---|
-| ~80% | Short search term, 1–5 words | `milk`, `organic bananas`, `ground beef 2 lb` |
+| ~80% | Short search query, 1–5 words | `milk`, `organic bananas`, `ground beef 2 lb` |
 | ~10% | Long-tail / AI-search question | `help me plan for taco night`, `what do i need for taco tuesday for 6 people` |
 | ~10% | Agentic request | `find deals this week`, `add milk and eggs to my cart`, `schedule pickup for tomorrow morning` |
 
@@ -28,7 +30,7 @@ Every question is one prompt of two parts:
 
 The model's next-token logprobs for the option letters are the answer.
 
-### A20: 20 questions per request, question text sent per request
+### A20: 20 questions per request, question wording sent with every request
 
 Models the case where the question wording can change per request.
 
@@ -49,16 +51,18 @@ Options:
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ computed per request: ~21 tokens ─────────────────╮
 Q: Which team should handle this message?             ← 11–19 tokens (mean 14), incl. "Q:" and "Query:"
-Query: taco shells                                    ← search term, mean 3.2
+Query: taco shells                                    ← the query, mean 3.2 tokens
 Answer: (                                             ← 4 tokens; next token = the answer letter
 ╰────────────────────────────────────────────────────╯
 ```
 
 ×20 per request, one per menu `m1`…`m20`. Menu prefix sizes: 1 × 1,152 (26-option intent list), 1 × 256, 18 × 128 tokens. **~430 tokens computed per request.**
 
-### B20: 20 questions per request, question fixed per menu (cached)
+The 20 questions are the banking-support questions the adapter was trained on (intent, team, urgency, refund, fraud and so on), reused unchanged against grocery queries. They have the right lengths and option counts for a speed test; their answers on grocery queries are meaningless.
 
-Models the case where each menu always asks the same question, so only the query varies.
+### B20: 20 questions per request, question wording cached with its options
+
+A question's wording never changes, so it goes into the cached prefix after the options and only the query is computed.
 
 ```
 ╭─ cached ─────────────────────────────────────────────────────────────────────╮
@@ -73,7 +77,7 @@ Q: Which team should handle this message?
 <pad × 88>
 ╰───────────────────────────────────────────────────────────────────────────────╯
 ╭─ computed per request: ~10 tokens ─╮
-Query: taco shells                    ← 3 + search term
+Query: taco shells                    ← 3-token label + the query
 Answer: (                             ← 4
 ╰─────────────────────────────────────╯
 ```

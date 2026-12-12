@@ -30,12 +30,12 @@
 <circle cx="268" cy="157" r="10" fill="#1f6fd1"/>
 <text x="268" y="161" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" font-weight="700" text-anchor="middle" xml:space="preserve">2</text>
 <text x="288" y="153" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">Build token-id prompts</text>
-<text x="288" y="170" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">cached menu ids + question + query + tail</text>
+<text x="288" y="170" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">cached ids + question + query + tail</text>
 <rect x="248" y="194" width="276" height="52" rx="7" fill="#ffffff" stroke="#d9d9d9" stroke-width="1"/>
 <circle cx="268" cy="220" r="10" fill="#1f6fd1"/>
 <text x="268" y="224" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" font-weight="700" text-anchor="middle" xml:space="preserve">3</text>
-<text x="288" y="216" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">Route by menu set</text>
-<text x="288" y="233" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">same menus → same engine → warm cache</text>
+<text x="288" y="216" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">Route by question set</text>
+<text x="288" y="233" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">same questions → same engine → warm cache</text>
 <rect x="248" y="257" width="276" height="52" rx="7" fill="#ffffff" stroke="#d9d9d9" stroke-width="1"/>
 <circle cx="268" cy="283" r="10" fill="#1f6fd1"/>
 <text x="268" y="287" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" font-weight="700" text-anchor="middle" xml:space="preserve">4</text>
@@ -45,7 +45,7 @@
 <circle cx="268" cy="346" r="10" fill="#1f6fd1"/>
 <text x="268" y="350" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" font-weight="700" text-anchor="middle" xml:space="preserve">5</text>
 <text x="288" y="342" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">Calibrate</text>
-<text x="288" y="359" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">softmax over the menu's n options ÷ T</text>
+<text x="288" y="359" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">softmax over the question's n options ÷ T</text>
 <g filter="url(#sh)">
 <rect x="592" y="16" width="352" height="372" rx="12" fill="#e9f6f2" stroke="#00876c" stroke-width="1.4"/>
 </g>
@@ -61,7 +61,7 @@
 <text x="618" y="153" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1a1a" font-weight="600" text-anchor="start" xml:space="preserve">EngineCore · one scheduler thread</text>
 <text x="618" y="170" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">continuous batching · ≤ 8,192 tokens per step</text>
 <text x="618" y="185" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">prefix cache in 128-token blocks</text>
-<text x="618" y="200" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">menus computed once, then reused</text>
+<text x="618" y="200" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">options computed once, then reused</text>
 <line x1="768.0" y1="216" x2="768.0" y2="230" stroke="#8c8c8c" stroke-width="1.4" marker-end="url(#ah)"/>
 <rect x="604" y="232" width="328" height="144" rx="7" fill="#f1eefc" stroke="#5b3fd6" stroke-width="1.2"/>
 <text x="618" y="253" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" fill="#5b3fd6" font-weight="700" text-anchor="start" xml:space="preserve">H100 80 GB</text>
@@ -79,7 +79,7 @@
 <rect x="16" y="408" width="928" height="136" rx="12" fill="#f7f7f7" stroke="#d9d9d9" stroke-width="1"/>
 <text x="32" y="434" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#1a1a1a" font-weight="700" text-anchor="start" xml:space="preserve">Scaling out</text>
 <text x="32" y="456" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">One engine per GPU behind one gateway. A customer's questions</text>
-<text x="32" y="474" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">never split across engines, and a menu set keeps landing on the</text>
+<text x="32" y="474" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">never split across engines, and a question set keeps landing on the</text>
 <text x="32" y="492" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">engine whose prefix cache holds it. Two engines sharing one GPU</text>
 <text x="32" y="510" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#5c5c5c" font-weight="400" text-anchor="start" xml:space="preserve">under MPS added no capacity once the GPU was the bottleneck.</text>
 <rect x="560" y="452" width="110" height="52" rx="8" fill="#eef4fc" stroke="#1f6fd1" stroke-width="1.4"/>

@@ -1,5 +1,7 @@
 # Architecture
 
+> **Terms.** *Query*: the user's text, sent in the API field `message`. *Question*: what the model is asked about the query, with a fixed list of *options*; in the API a question and its options form a `menu`, and the question's wording is `text`. *Request*: one query plus 1 to 20 questions.
+
 A Rust gateway in front of vLLM serves a LoRA-tuned **Gemma 4 26B-A4B** (MoE: 26B parameters, ~4B active per token) as a **multiple-choice decision engine**. A request carries one user message, such as a search query, and up to 20 questions. Each question picks one option from a fixed menu. The answer to every question comes back as **calibrated probabilities over its options**, from **one forward pass**, with no text generation and no reasoning.
 
 ![Serving architecture](img/architecture.svg)
@@ -45,7 +47,7 @@ Text version:
 | Step | What it does | Why |
 |---|---|---|
 | **Startup** | Loads `gateway_config.json`: each menu's **pre-tokenized, block-aligned prefix ids**, the letter token ids, per-type temperatures and the prompt format strings. Loads `tokenizer.json` into the Rust `tokenizers` crate. Then **warms every engine** with one request that touches every menu. | No per-request work on the fixed parts. Menus are in each engine's prefix cache before traffic arrives. |
-| **Tokenization** | The message is tokenized **once** per request; each question text once. Menu prefixes are already ids. A `--selftest` mode checks the Rust tokenizer against Python's ids (3,270 cases, 0 mismatches). | vLLM receives token ids only, so its Python API servers skip tokenization, which is otherwise a CPU cost per prompt. |
+| **Tokenization** | The query is tokenized **once** per request; each question's wording once. Menu prefixes are already ids. A `--selftest` mode checks the Rust tokenizer against Python's ids (3,270 cases, 0 mismatches). | vLLM receives token ids only, so its Python API servers skip tokenization, which is otherwise a CPU cost per prompt. |
 | **Prompt assembly** | For each question: `prefix_ids(menu) ++ ids(question_format(text)) ++ ids(message + tail)`. The JSON body is written as strings directly; menu prefixes are pre-serialized at startup. | Minimal allocation; no JSON tree for ~20 × 300 ids. |
 | **Engine choice** | Hash of the request's menu set → "home" engine. Spill to the least-loaded engine if home has more than `--spill-slack` (40) more questions in flight. In-flight counts are atomics, released by a drop guard. | **Request-aware:** all of a customer's questions go to one engine in one call and share a scheduler step. **Cache-aware:** the same menu set keeps landing where its prefixes are cached. |
 | **Engine call** | One `POST /v1/completions` with `prompt` as a list of N id lists, `max_tokens: 1`, `temperature: 0`, `logprobs: 1`, `logprob_token_ids: [26 letter ids]`, `return_tokens_as_token_ids: true`. One pooled keep-alive client with `TCP_NODELAY`. | One round trip per customer request. vLLM batches the N prompts internally. |
@@ -80,7 +82,7 @@ The **load generator** (`src/bin/loadgen.rs`) sends open-loop Poisson arrivals a
 
 - **Shared content first, variable content last.** vLLM reuses cached KV only for an exact prefix match.
 - **Pad the shared part to a multiple of 128 tokens.** The prefix cache works in whole 128-token blocks; a partial block is recomputed every time.
-- **Cost per request ≈ computed tokens only:** 20 questions × (question text if it varies + query + 4-token tail). Exact layouts of the tested variants are in [`test_formats.md`](test_formats.md).
+- **Cost per request ≈ computed tokens only:** 20 questions × (question wording, if sent per request, + query + 4-token tail). Exact layouts of the tested variants are in [`test_formats.md`](test_formats.md).
 
 ### 4. Offline pieces (not in the request path)
 

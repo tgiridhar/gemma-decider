@@ -41,7 +41,7 @@ z
      <g id="line2d_1">
       <path d="M 186.624 263.16 
 L 186.624 61.92 
-" clip-path="url(#pf57ea58d58)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
+" clip-path="url(#pf9909187d7)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
      </g>
      <g id="line2d_2"/>
      <g id="text_1">
@@ -52,7 +52,7 @@ L 186.624 61.92
      <g id="line2d_3">
       <path d="M 246.24 263.16 
 L 246.24 61.92 
-" clip-path="url(#pf57ea58d58)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
+" clip-path="url(#pf9909187d7)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
      </g>
      <g id="line2d_4"/>
      <g id="text_2">
@@ -63,7 +63,7 @@ L 246.24 61.92
      <g id="line2d_5">
       <path d="M 305.856 263.16 
 L 305.856 61.92 
-" clip-path="url(#pf57ea58d58)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
+" clip-path="url(#pf9909187d7)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
      </g>
      <g id="line2d_6"/>
      <g id="text_3">
@@ -74,7 +74,7 @@ L 305.856 61.92
      <g id="line2d_7">
       <path d="M 365.472 263.16 
 L 365.472 61.92 
-" clip-path="url(#pf57ea58d58)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
+" clip-path="url(#pf9909187d7)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
      </g>
      <g id="line2d_8"/>
      <g id="text_4">
@@ -85,7 +85,7 @@ L 365.472 61.92
      <g id="line2d_9">
       <path d="M 425.088 263.16 
 L 425.088 61.92 
-" clip-path="url(#pf57ea58d58)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
+" clip-path="url(#pf9909187d7)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
      </g>
      <g id="line2d_10"/>
      <g id="text_5">
@@ -96,7 +96,7 @@ L 425.088 61.92
      <g id="line2d_11">
       <path d="M 484.704 263.16 
 L 484.704 61.92 
-" clip-path="url(#pf57ea58d58)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
+" clip-path="url(#pf9909187d7)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
      </g>
      <g id="line2d_12"/>
      <g id="text_6">
@@ -107,7 +107,7 @@ L 484.704 61.92
      <g id="line2d_13">
       <path d="M 544.32 263.16 
 L 544.32 61.92 
-" clip-path="url(#pf57ea58d58)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
+" clip-path="url(#pf9909187d7)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
      </g>
      <g id="line2d_14"/>
      <g id="text_7">
@@ -118,7 +118,7 @@ L 544.32 61.92
      <g id="line2d_15">
       <path d="M 603.936 263.16 
 L 603.936 61.92 
-" clip-path="url(#pf57ea58d58)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
+" clip-path="url(#pf9909187d7)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
      </g>
      <g id="line2d_16"/>
      <g id="text_8">
@@ -129,7 +129,7 @@ L 603.936 61.92
      <g id="line2d_17">
       <path d="M 663.552 263.16 
 L 663.552 61.92 
-" clip-path="url(#pf57ea58d58)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
+" clip-path="url(#pf9909187d7)" style="fill: none; stroke: #e8e8e8; stroke-width: 0.8; stroke-linecap: square"/>
      </g>
      <g id="line2d_18"/>
      <g id="text_9">
@@ -144,7 +144,8 @@ L 663.552 61.92
     <g id="ytick_1">
      <g id="line2d_19"/>
      <g id="text_11">
-      <text style="font-size: 10.5px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Avant Garde', sans-serif; text-anchor: end; fill: #1a1a1a" x="183.124" y="245.485995" transform="rotate(-0 183.124 245.485995)">question moved into the cache*</text>
+      <text style="font-size: 10.5px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Avant Garde', sans-serif; fill: #1a1a1a" transform="translate(102.027906 240.639588)">question wording</text>
+      <text style="font-size: 10.5px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Avant Garde', sans-serif; fill: #1a1a1a" transform="translate(77.892672 251.831932)">moved into the cache*</text>
      </g>
     </g>
     <g id="ytick_2">
@@ -179,7 +180,7 @@ L 499.608 254.012727
 L 499.608 229.461606 
 L 186.624 229.461606 
 z
-" clip-path="url(#pf57ea58d58)" style="fill: #257de0"/>
+" clip-path="url(#pf9909187d7)" style="fill: #257de0"/>
    </g>
    <g id="patch_4">
     <path d="M 186.624 214.414144 
@@ -187,7 +188,7 @@ L 454.896 214.414144
 L 454.896 189.863022 
 L 186.624 189.863022 
 z
-" clip-path="url(#pf57ea58d58)" style="fill: #257de0"/>
+" clip-path="url(#pf9909187d7)" style="fill: #257de0"/>
    </g>
    <g id="patch_5">
     <path d="M 186.624 174.815561 
@@ -195,7 +196,7 @@ L 320.76 174.815561
 L 320.76 150.264439 
 L 186.624 150.264439 
 z
-" clip-path="url(#pf57ea58d58)" style="fill: #257de0"/>
+" clip-path="url(#pf9909187d7)" style="fill: #257de0"/>
    </g>
    <g id="patch_6">
     <path d="M 186.624 135.216978 
@@ -203,7 +204,7 @@ L 305.856 135.216978
 L 305.856 110.665856 
 L 186.624 110.665856 
 z
-" clip-path="url(#pf57ea58d58)" style="fill: #257de0"/>
+" clip-path="url(#pf9909187d7)" style="fill: #257de0"/>
    </g>
    <g id="patch_7">
     <path d="M 186.624 95.618394 
@@ -211,7 +212,7 @@ L 216.432 95.618394
 L 216.432 71.067273 
 L 186.624 71.067273 
 z
-" clip-path="url(#pf57ea58d58)" style="fill: #257de0"/>
+" clip-path="url(#pf9909187d7)" style="fill: #257de0"/>
    </g>
    <g id="text_16">
     <text style="font-weight: 700; font-size: 11px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Avant Garde', sans-serif; text-anchor: start; fill: #1a1a1a" x="504.0792" y="244.580838" transform="rotate(-0 504.0792 244.580838)">105  </text>
@@ -251,11 +252,11 @@ z
    <text style="font-size: 10px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Avant Garde', sans-serif; text-anchor: start; fill: #5c5c5c" x="13.824" y="40.248" transform="rotate(-0 13.824 40.248)">Max customer requests/s at p95 ≤ 125 ms · 20 questions per request · 1 H100 · prefix caching, merged LoRA and FP8 on in every row</text>
   </g>
   <g id="text_28">
-   <text style="font-size: 9px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Avant Garde', sans-serif; text-anchor: start; fill: #5c5c5c" x="13.824" y="301.86" transform="rotate(-0 13.824 301.86)">* Plain-format rows also switch traffic to short grocery queries (3 tokens vs ~19) and are speed only until the adapter is retrained.</text>
+   <text style="font-size: 9px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Avant Garde', sans-serif; text-anchor: start; fill: #5c5c5c" x="13.824" y="301.86" transform="rotate(-0 13.824 301.86)">* Plain-format rows also switch queries from banking messages (~19 tokens) to grocery search terms (~3) and are speed only until the adapter is retrained.</text>
   </g>
  </g>
  <defs>
-  <clipPath id="pf57ea58d58">
+  <clipPath id="pf9909187d7">
    <rect x="186.624" y="61.92" width="476.928" height="201.24"/>
   </clipPath>
  </defs>
