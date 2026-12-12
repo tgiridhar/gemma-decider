@@ -8,7 +8,11 @@ Work so far: training on an A100 80 GB (Colab), then serving tests on a Lambda *
 
 **Docs:** [architecture](docs/architecture.md) (Rust gateway, tokenization, engine, prompt layout) · [test formats](docs/test_formats.md) (A20, B20, B1 prompt structure and results)
 
+![Serving architecture](docs/img/architecture.png)
+
 ## Headline: single-question search router on 1 H100
+
+![B1 router latency vs load](docs/img/chart_router_b1.png)
 
 **2,000 requests/s at p50 60 ms, p95 81–86 ms, 0 errors** (two runs). One question per request: route a grocery search query to fast, RAG or agentic search.
 
@@ -39,6 +43,8 @@ What this includes and assumes:
 | `h100_serving/gateway/` | Rust gateway (`src/main.rs`) and open-loop load generator (`src/bin/loadgen.rs`) |
 | `h100_serving/scripts/` | LoRA merge, gateway config builders, vLLM launch scripts, accuracy check, traffic generator |
 | `h100_serving/results/` | Raw outputs of every H100 run quoted below |
+| `h100_serving/salvage/` | Everything copied off the H100 before shutdown: server logs, configs, traffic files, scripts as run, machine and software versions |
+| `docs/` | [architecture](docs/architecture.md), [test formats](docs/test_formats.md), images in `docs/img/`, generators in `docs/diagrams/` |
 
 ## Architecture
 
@@ -120,11 +126,17 @@ Workload: 20 questions per request, 20 fixed menus, a unique message per request
 | 2 engines on one GPU (MPS), graphs ≤ 4,096 | 30 (p95 93 ms) | ~38 | ~73 req/s |
 | **1 engine, graphs ≤ 8,192 + 8,192-token step cap (final)** | **30–35** (p95 85 / 101 ms) | **45** (p50 66, p95 119 ms) | ≥ 59 req/s (not pushed further) |
 
+![p95 vs load for each engine setting](docs/img/chart_tuning_20q.png)
+
 **Best so far: 45 customer requests/s = 900 questions/s at p95 ≤ 125 ms on one H100.** That's about $30 per million customer requests at $4.89/hr.
 
 ### Plain prompt format and grocery traffic (speed only)
 
 These runs drop the chat-template tail (`prep_plain.py`) and send grocery search queries (`make_grocery_terms.py`): 80% short terms such as "milk", 10% long-tail questions such as "help me plan for taco night", and 10% agentic requests such as "find deals this week". The current adapter never saw this format, so **answers are not meaningful; these tests measure speed only.** Exact prompt layouts are in [docs/test_formats.md](docs/test_formats.md).
+
+![Prompt layout: cached vs computed](docs/img/prompt_layout.png)
+
+![Plain format vs chat template](docs/img/chart_formats_20q.png)
 
 | Test | Computed tokens / request | Max req/s, p95 ≤ 100 ms | Max req/s, p95 ≤ 125 ms |
 |---|---|---|---|
@@ -162,6 +174,8 @@ These runs drop the chat-template tail (`prep_plain.py`) and send grocery search
 The gateway is a benchmark build. Two gaps to close first:
 - **Special-token smuggling:** user text is tokenized with special tokens enabled in the vocabulary, so a message containing `<turn|>` or `<|turn>` would become real control tokens and could steer the answer. Fix: reject or strip added-token strings in `message` and question `text`, or return 400 if any special-token id appears after encoding.
 - **No limits or auth:** it listens on `0.0.0.0:9000` without authentication and accepts any number of questions and any message length, and `/health` returns backend URLs. Fix: cap questions per request (for example 20) and message length, reject duplicate menus, bind to localhost or add auth, and drop backend URLs from `/health`.
+- **Error detail leaks:** 502 replies pass vLLM's error text and the engine index back to the client. Fix: return a generic error and log the detail on the server.
+- **Overload:** no load shedding; past capacity, latency grows to seconds. Fix: return 429 above an in-flight limit, and raise `ulimit -n` (the 1,024 default caused errors at ~3,000 req/s).
 
 ## Running it
 

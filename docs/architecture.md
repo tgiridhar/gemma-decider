@@ -2,7 +2,11 @@
 
 A Rust gateway in front of vLLM serves a LoRA-tuned **Gemma 4 26B-A4B** (MoE: 26B parameters, ~4B active per token) as a **multiple-choice decision engine**. A request carries one user message, such as a search query, and up to 20 questions. Each question picks one option from a fixed menu. The answer to every question comes back as **calibrated probabilities over its options**, from **one forward pass**, with no text generation and no reasoning.
 
+![Serving architecture](img/architecture.png)
+
 ## Components
+
+Text version:
 
 ```
  ┌──────────┐  POST /decide                    ┌─────────────────────────────────────────────┐
@@ -65,6 +69,8 @@ The **load generator** (`src/bin/loadgen.rs`) sends open-loop Poisson arrivals a
 **One engine per GPU.** Two engines sharing one H100 under MPS gave the same capacity with worse tail latency, because the GPU, not the engine thread, was the limit. Scale out with one engine per GPU, all behind the same gateway (`--backends a,b,c`).
 
 ### 3. Prompt: the key to throughput
+
+![Prompt layout](img/prompt_layout.png)
 
 ```
 ┌──────────────── cached (identical across requests) ───────────────┐┌──── computed per request ────┐
