@@ -111,7 +111,7 @@ These runs drop the chat-template tail (`prep_plain.py`) and send grocery search
 | Chat-template baseline (above) | ~740 | 30 | 45 |
 | **A20:** 20 questions, question text sent per request | ~430 | **80** (p95 89 ms) | **90** (p95 109 ms) |
 | **B20:** 20 questions, question cached per menu, only the query computed | ~205 | **100** (p95 98 ms) | ~100–110 |
-| **B1:** 1 question, search intent router (fast / RAG / agentic) | ~10 | _running_ | _running_ |
+| **B1:** 1 question, search intent router (fast / RAG / agentic) | ~10 | **2,000** (p50 61, p95 84 ms) | **2,500** (p50 88, p95 123 ms) |
 
 ## Learnings
 

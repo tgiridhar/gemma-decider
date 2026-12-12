@@ -124,6 +124,8 @@ The earlier runs used the training format: banking messages with a random `(ref 
 | Chat template, banking messages (baseline) | 20 | ~37 | ~740 | 30 (p95 85 ms) | 45 (p95 119 ms) |
 | **A20** | 20 | ~21 | ~430 | **80** (p50 58, p95 89 ms) | **90** (p50 66, p95 109 ms) |
 | **B20** | 20 | ~10 | ~205 | **100** (p50 63, p95 98 ms) | **~100–110** (120 gave p95 146 ms) |
-| **B1** | 1 | ~10 | ~10 | _running_ | _running_ |
+| **B1** | 1 | ~10 | ~10 | **2,000** (p50 61, p95 84 ms) | **2,500** (p50 88, p95 123 ms); saturates ~2,800 |
+
+**B1 beyond capacity:** at 3,000+ req/s the engine saturates (~2,800 req/s achieved, p95 ~190–210 ms). The errors there (3k–23k per 20 s) came from the **1,024 open-files limit** on the gateway and load generator, not from vLLM (0 errors in its log): ~570 requests in flight × 2 sockets each. Raise `ulimit -n` in production.
 
 Raw outputs: `h100_serving/results/plain_results.txt`.
