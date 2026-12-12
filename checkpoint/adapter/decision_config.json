@@ -1,0 +1,45 @@
+{
+ "base_model": "google/gemma-4-26B-A4B-it",
+ "expert_precision_during_training": "bf16",
+ "system_prompt": "You are a decision model. Read the state, then answer the question by choosing exactly one of the listed options. Reply with the letter of that option.",
+ "answer_prefix": "Answer: (",
+ "letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+ "max_tokens": 2048,
+ "temperature_by_type": {
+  "choice": 1.1303,
+  "noul": 1.169,
+  "score": 1.14
+ },
+ "lora": {
+  "r": 32,
+  "alpha": 32,
+  "target_modules": ".*language_model\\.layers\\.\\d+\\.(self_attn\\.(q_proj|k_proj|v_proj|o_proj)|mlp\\.(gate_proj|up_proj|down_proj))"
+ },
+ "training": {
+  "rows": 12000,
+  "epochs": 1,
+  "lr": 0.0001,
+  "rows_per_step": 16,
+  "seed": 42
+ },
+ "held_out": {
+  "untrained": {
+   "n": 500,
+   "accuracy": 0.800000011920929,
+   "nll": 2.51682186126709,
+   "ece": 0.19731369766170714
+  },
+  "trained": {
+   "n": 500,
+   "accuracy": 0.8700000047683716,
+   "nll": 0.35389193892478943,
+   "ece": 0.034421122040257546
+  },
+  "trained + calibrated": {
+   "n": 500,
+   "accuracy": 0.8700000047683716,
+   "nll": 0.35063958168029785,
+   "ece": 0.02980455834142582
+  }
+ }
+}

@@ -1,0 +1,12 @@
+# browser automation snapshots (contain account pages)
+.playwright-mcp/
+# zipped upload copy (the adapter itself is in checkpoint/adapter, via Git LFS)
+h100_upload/
+*.zip
+# build output
+h100_serving/gateway/target/
+.DS_Store
+*.log
+
+# adapter weights: attached to the GitHub release "adapter-v1" (too large for plain git)
+checkpoint/adapter/adapter_model.safetensors
