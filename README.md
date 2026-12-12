@@ -48,43 +48,35 @@ After change 3, the GPU is the bottleneck under load. Throughput then depends on
 
 ### 1. Shared text first, aligned to 128 tokens
 
-**Problem.** Each question repeats the system prompt and options: 128 to 1,152 tokens. vLLM reuses cached KV only for an exact prefix, and only in full 128-token blocks.\
-**Change.** Put the options first. Pad them to the next multiple of 128. Put the query last. Without the padding, the last block changes on each request, and the GPU computes up to 127 option tokens again.\
-**Result.** 83.4% of prompt tokens come from the cache. Each question computes 37 tokens. On the A100, throughput increased 6 to 15 times.
+Each question repeats the same system prompt and options, which are 128 to 1,152 tokens long. vLLM reuses cached KV only for an exact prefix, and only in full blocks of 128 tokens. We therefore put the options first, pad them to the next multiple of 128, and put the query last. Without the padding, the last options share a block with the query. That block changes on each request, so the GPU computes up to 127 option tokens again every time.
+
+With this layout, 83.4% of prompt tokens come from the cache, and each question computes only 37 tokens. On the A100, this change alone increased throughput 6 to 15 times.
 
 ![Prompt layout](docs/img/prompt_layout.svg)
 
 ### 2. Question wording in the cache, no chat template
 
-**Problem.** After change 1, each question still computed its wording (~14 tokens), the query, and the chat-template tail `<turn|>\n<|turn>model\n<|channel>thought\n<channel|>Answer: (` (~12 tokens).\
-**Change.** Put the question wording in the cached prefix, after the options. Replace the chat-template tail with `\nAnswer: (` (4 tokens).\
-**Result.** Computed tokens per 20-question request: ~740 to ~205. Requests/s at p95 ≤ 100 ms: 30 to 100.\
-**Limits.** Part of the gain comes from shorter queries: 3 tokens, not 19. The adapter must be retrained for this format.
+After change 1, each question still computed three things: its wording (about 14 tokens), the query, and Gemma's chat-template tail `<turn|>\n<|turn>model\n<|channel>thought\n<channel|>Answer: (` (about 12 tokens). The wording of a question does not change between requests, so we moved it into the cached prefix after the options. We also replaced the chat-template tail with `\nAnswer: (`, which is 4 tokens.
+
+These two changes decreased the computed tokens of a 20-question request from about 740 to about 205. Throughput at p95 ≤ 100 ms increased from 30 to 100 requests/s. Part of this gain comes from shorter queries, because the grocery queries in this test have 3 tokens and the banking messages had 19. The adapter must be retrained for this format before its answers are valid.
 
 ### 3. CUDA graphs for the real step size
 
-**Problem.** By default, vLLM captures CUDA graphs only for steps of 512 tokens or fewer. One 20-question request puts ~740 tokens in a step. All steps under load ran without graphs.\
-**Change.** Set `max_cudagraph_capture_size` to 8,192. Set `--max-num-batched-tokens` to 8,192, so that no step is larger than the captured range.\
-**Result.** One request (graphs to 4,096): 55 ms to 38 ms. Requests/s at p95 ≤ 100 ms: none (p95 was 117 ms at 10 requests/s) to 30. Requests/s at p95 ≤ 125 ms: 10 to 40 (graphs to 4,096), then 45 (graphs and steps to 8,192).\
-**Cost.** 65 s more startup time. 3.8 GiB of GPU memory.
+By default, vLLM captures CUDA graphs only for steps of 512 tokens or fewer. One 20-question request puts about 740 tokens into a step, so every step under load ran without graphs. We set `max_cudagraph_capture_size` to 4,096 and later to 8,192. We also set `--max-num-batched-tokens` to 8,192, so that no step is larger than the captured range.
+
+With graphs up to 4,096 tokens, one request took 38 ms instead of 55 ms. Before this change, p95 was 117 ms even at 10 requests/s, so the 100 ms target was not reachable at any load. After it, the engine held p95 under 100 ms at 30 requests/s. At p95 ≤ 125 ms, throughput increased from 10 to 40 requests/s, and the 8,192 setting increased it to 45. The cost is 65 s of extra startup time and 3.8 GiB of GPU memory.
 
 ### 4. Merged LoRA, FP8 weights
 
-**Problem.** A LoRA adapter adds two small matmuls to each adapted layer in each step. On the A100, this decreased throughput by 10% (100 vs 110 requests/s).\
-**Change.** Merge the adapter into the base weights (`W += B·A` in fp32, 205 modules). Quantize the merged model to FP8 when vLLM loads it.\
-**Result.** Accuracy stays the same: 86.8% (merged, FP8) vs 87.0% (bf16, LoRA). FP8 increased answers/s by 9% at 20 questions per request.\
-**Limits.** The FP8 gain is less than expected. We did not profile the cause. We store only the 149 MB adapter and merge on the serving machine.
+A LoRA adapter adds two small matmuls to each adapted layer in each step. On the A100, this decreased throughput by 10% (100 vs 110 requests/s). We merged the adapter into the base weights (`W += B·A` in fp32, 205 modules), and vLLM quantizes the merged model to FP8 when it loads it. We store only the 149 MB adapter and do the merge on the serving machine.
+
+The merged FP8 model has the same accuracy as the bf16 LoRA: 86.8% against 87.0%. FP8 increased throughput by only 9% at 20 questions per request. We expected more, but we did not profile the cause.
 
 ### 5. Rust gateway
 
-**Problem.** vLLM's API servers are Python processes that tokenize each prompt. One call per question adds one HTTP round trip and one JSON parse per question.\
-**Change.**
-- Tokenize in Rust. Send token ids to vLLM. The Rust output is identical to Python's on 3,270 test strings.
-- Send all questions of a request in one call.
-- Route by question set, so that the same questions go to the engine that has them in its cache.
-- At startup, send every question to every engine to fill the caches.
+vLLM's API servers are Python processes, and they tokenize each prompt that they receive. The gateway does this work in Rust instead and sends token ids to vLLM. On 3,270 test strings, the Rust tokenizer gives the same ids as Python. The gateway also sends all questions of a request in one call, so a request needs one HTTP round trip and one JSON parse, not twenty.
 
-**Result.** Not measured separately.
+The gateway chooses the engine from a hash of the request's questions. The same questions therefore go to the engine that already has their options in its cache. At startup, the gateway sends every question to every engine to fill the caches before traffic arrives. We did not measure the effect of the gateway separately.
 
 ## What did not help
 
@@ -112,9 +104,9 @@ The adapter was trained on an A100 80 GB in Colab: bf16, one epoch, 750 steps, L
 
 ## Status
 
-- **Retrain for the plain format** (options, then question, then query, then `\nAnswer: (`) and rerun `scripts/bench.py`. Until then, only the chat-template row's answers are validated.
-- **Harden the gateway before production.** User text is tokenized with special tokens live, so a query containing `<turn|>` becomes a real control token. There are no limits on questions per request or query length, and no authentication. Error replies pass vLLM's error text to the client. There is no load shedding either, so past capacity latency climbs to seconds instead of returning 429.
-- **Raise `ulimit -n`.** At 1,024 open files, the gateway and load generator ran out of sockets near 3,000 requests/s.
+The adapter must be retrained for the plain format: options, then question, then query, then `\nAnswer: (`. After the retrain, run `scripts/bench.py` again. Until then, only the answers in the chat-template format are validated.
+
+The gateway is not ready for production. It tokenizes user text with special tokens enabled, so a query that contains `<turn|>` becomes a real control token. It has no limit on questions per request or query length, and it has no authentication. Its error replies include vLLM's error text. It also has no load shedding, so above capacity the latency increases to seconds instead of a fast 429 reply. Finally, set `ulimit -n` high: with the default of 1,024 open files, the gateway and load generator ran out of sockets near 3,000 requests/s.
 
 ## Layout
 
