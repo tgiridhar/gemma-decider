@@ -134,6 +134,12 @@ The chat-template tail costs about 12 tokens per question. These runs drop it (`
 2. **Re-run the accuracy check** (`scripts/bench.py`) on the retrained, merged FP8 model, then the same gateway sweep.
 3. **Scale out:** N GPUs × 1 engine behind the gateway, which already supports several backends.
 
+## Before production
+
+The gateway is a benchmark build. Two gaps to close first:
+- **Special-token smuggling:** user text is tokenized with special tokens enabled in the vocabulary, so a message containing `<turn|>` or `<|turn>` would become real control tokens and could steer the answer. Fix: reject or strip added-token strings in `message` and question `text`, or return 400 if any special-token id appears after encoding.
+- **No limits or auth:** it listens on `0.0.0.0:9000` without authentication and accepts any number of questions and any message length, and `/health` returns backend URLs. Fix: cap questions per request (for example 20) and message length, reject duplicate menus, bind to localhost or add auth, and drop backend URLs from `/health`.
+
 ## Running it
 
 On a GPU machine with vLLM 0.35 (Python 3.12) and Rust:
