@@ -1,0 +1,19 @@
+# 2026-12-12 01:06 quant=none
+prompt tokens per question (message ~14 tokens): Q1 1146, Q2 202, Q3 148, Q4 102, Q5 144, Q6 105, Q7 103, Q8 106, Q9 107, Q10 105, Q11 99, Q12 101, Q13 104, Q14 138, Q15 121, Q16 126, Q17 103, Q18 129, Q19 138, Q20 129
+k=1 | aligned       |   245.5 messages/s |   245.5 questions/s | GPU util  11% | latency per message (n=100) p50   17.2 ms, p90   18.6 ms
+k=5 | aligned       |   245.6 messages/s |  1228.1 questions/s | GPU util  59% | latency per message (n=100) p50   33.3 ms, p90   36.3 ms
+k=20 | aligned       |    67.3 messages/s |  1345.8 questions/s | GPU util  72% | latency per message (n=100) p50   40.8 ms, p90   95.7 ms
+==== summary (NVIDIA H100 80GB HBM3, weights bf16, LoRA on, prefix caching on) ====
+k=1 | aligned       |   245.5 messages/s |   245.5 questions/s | GPU util  11% | latency per message (n=100) p50   17.2 ms, p90   18.6 ms
+k=5 | aligned       |   245.6 messages/s |  1228.1 questions/s | GPU util  59% | latency per message (n=100) p50   33.3 ms, p90   36.3 ms
+k=20 | aligned       |    67.3 messages/s |  1345.8 questions/s | GPU util  72% | latency per message (n=100) p50   40.8 ms, p90   95.7 ms
+# 2026-12-12 01:09 quant=fp8
+prompt tokens per question (message ~14 tokens): Q1 1146, Q2 202, Q3 148, Q4 102, Q5 144, Q6 105, Q7 103, Q8 106, Q9 107, Q10 105, Q11 99, Q12 101, Q13 104, Q14 138, Q15 121, Q16 126, Q17 103, Q18 129, Q19 138, Q20 129
+k=1 | aligned       |   197.2 messages/s |   197.2 questions/s | GPU util   5% | latency per message (n=100) p50   14.7 ms, p90   15.4 ms
+k=5 | aligned       |   183.7 messages/s |   918.7 questions/s | GPU util  40% | latency per message (n=100) p50   27.8 ms, p90   30.9 ms
+k=20 | aligned       |    73.2 messages/s |  1464.6 questions/s | GPU util  66% | latency per message (n=100) p50   34.5 ms, p90   98.1 ms
+==== summary (NVIDIA H100 80GB HBM3, weights fp8, LoRA on, prefix caching on) ====
+k=1 | aligned       |   197.2 messages/s |   197.2 questions/s | GPU util   5% | latency per message (n=100) p50   14.7 ms, p90   15.4 ms
+k=5 | aligned       |   183.7 messages/s |   918.7 questions/s | GPU util  40% | latency per message (n=100) p50   27.8 ms, p90   30.9 ms
+k=20 | aligned       |    73.2 messages/s |  1464.6 questions/s | GPU util  66% | latency per message (n=100) p50   34.5 ms, p90   98.1 ms
+k=1 | aligned       |  1097.7 messages/s |  1097.7 questions/s | GPU util  74% | latency per message (n=100) p50   17.1 ms, p90   18.3 ms
