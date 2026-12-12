@@ -6,6 +6,8 @@ Target workload: **20 questions per customer request, p95 latency ≤ 100 ms (�
 
 Work so far: training on an A100 80 GB (Colab), then serving tests on a Lambda **1× H100 80 GB SXM5**. Status as of 2026-12-12.
 
+**Docs:** [architecture](docs/architecture.md) (Rust gateway, tokenization, engine, prompt layout) · [test formats](docs/test_formats.md) (A20, B20, B1 prompt structure and results)
+
 ## Contents
 
 | Path | What it is |
@@ -100,15 +102,16 @@ Workload: 20 questions per request, 20 fixed menus, a unique message per request
 
 **Best so far: 45 customer requests/s = 900 questions/s at p95 ≤ 125 ms on one H100.** That's about $30 per million customer requests at $4.89/hr.
 
-### Plain prompt format and grocery traffic (speed only, in progress)
+### Plain prompt format and grocery traffic (speed only)
 
-The chat-template tail costs about 12 tokens per question. These runs drop it (`prep_plain.py`) and use grocery search traffic: 80% short terms such as "milk", 10% long-tail questions such as "help me plan for taco night", and 10% agentic requests such as "find deals this week" (`make_grocery_terms.py`). The current adapter never saw this format, so **answers are not meaningful; these tests measure speed only.**
+These runs drop the chat-template tail (`prep_plain.py`) and send grocery search queries (`make_grocery_terms.py`): 80% short terms such as "milk", 10% long-tail questions such as "help me plan for taco night", and 10% agentic requests such as "find deals this week". The current adapter never saw this format, so **answers are not meaningful; these tests measure speed only.** Exact prompt layouts are in [docs/test_formats.md](docs/test_formats.md).
 
-| Test | Computed tokens per question | Max req/s, p95 ≤ 100 ms | Max req/s, p95 ≤ 125 ms |
+| Test | Computed tokens / request | Max req/s, p95 ≤ 100 ms | Max req/s, p95 ≤ 125 ms |
 |---|---|---|---|
-| A20: 20 questions, question text per request | ~35 incl. search term | _pending_ | _pending_ |
-| B20: 20 questions, question cached, only the search term per request | ~25 | _pending_ | _pending_ |
-| B1: 1 question (intent router: fast / RAG / agentic search) | ~25 | _pending_ | _pending_ |
+| Chat-template baseline (above) | ~740 | 30 | 45 |
+| **A20:** 20 questions, question text sent per request | ~430 | **80** (p95 89 ms) | **90** (p95 109 ms) |
+| **B20:** 20 questions, question cached per menu, only the query computed | ~205 | **100** (p95 98 ms) | ~100–110 |
+| **B1:** 1 question, search intent router (fast / RAG / agentic) | ~10 | _running_ | _running_ |
 
 ## Learnings
 
